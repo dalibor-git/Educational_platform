@@ -54,6 +54,8 @@ const views = [
                     class="region"
                     aria-hidden="true"
                     data-id={prefix + l.id}
+                    data-fx={l.lx / data.width}
+                    data-fy={l.ly / data.height}
                     data-c1={l.c1}
                     data-c2={l.c2}
                     style={`--ox: ${(l.lx / data.width) * 100}%; --oy: ${(l.ly / data.height) * 100}%`}
@@ -130,6 +132,10 @@ const views = [
 </PrototypeLayout>
 
 <style>
+  /* Not inherited: changing them on hover does not restyle the hundreds of paths inside a part */
+  @property --rx { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+  @property --ry { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+
   /* The map fills the screen, the intro sits on top of it */
   .map { min-height: calc(100dvh - 4.5rem); }
   .intro.overlay { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; }
@@ -183,7 +189,10 @@ const views = [
   .hit:focus-visible { outline: none; }
   .hit:focus-visible use { stroke: var(--ink); stroke-width: 3; }
 
-  /* Thickness: copies of the outline stacked behind the part, each a bit darker */
+  /* Thickness: copies of the outline stacked behind the part, each a bit darker.
+     Only drawn for parts that stand out: about 100 3D layers at once made the page lag. */
+  .side { display: none; }
+  .region.active .side, .region.linked .side { display: block; }
   .side {
     pointer-events: none;
     transform: translateZ(calc(var(--i) * -3px));
@@ -335,20 +344,39 @@ const views = [
   const parts = map.querySelector('.parts');
   const toggle = map.querySelector('.view-toggle');
 
-  // Lines attach to the region labels, read every frame because the brain moves on its own
-  const outsideLabels = outsideRegions.map((r) => [r.dataset.id, r.querySelector('.region-label')]);
+  // Lines attach to the region labels. Their flat positions are measured on resize,
+  // then turned with the brain every frame (plain maths, no layout reads, so no lag).
+  const PERSPECTIVE = 1400; // same as .map in the layout
+  let w = 0, h = 0, labels = [];
+  new ResizeObserver(() => {
+    w = map.clientWidth;
+    h = map.clientHeight;
+    const left = brain.offsetLeft + outsideView.offsetLeft;
+    const top = brain.offsetTop + outsideView.offsetTop;
+    labels = outsideRegions.map((r) => ({
+      id: r.dataset.id,
+      x: left + r.dataset.fx * outsideView.offsetWidth - w / 2, // relative to the centre of the map
+      y: top + r.dataset.fy * outsideView.offsetHeight - h / 2,
+    }));
+  }).observe(map);
+  const deg = Math.PI / 180;
   const regionPoints = () => {
-    const m = map.getBoundingClientRect();
+    const ax = tilt.x * deg, ay = tilt.y * deg;
     return Object.fromEntries(
-      outsideLabels.map(([id, label]) => {
-        const r = label.getBoundingClientRect();
-        return [id, [((r.left + r.width / 2 - m.left) / m.width) * 100, ((r.top + r.height / 2 - m.top) / m.height) * 100]];
+      labels.map(({ id, x, y }) => {
+        // rotateX(ax) rotateY(ay), then perspective
+        const x1 = x * Math.cos(ay);
+        const z1 = -x * Math.sin(ay);
+        const y2 = y * Math.cos(ax) - z1 * Math.sin(ax);
+        const z2 = y * Math.sin(ax) + z1 * Math.cos(ax);
+        const k = PERSPECTIVE / (PERSPECTIVE - z2);
+        return [id, [((w / 2 + x1 * k) / w) * 100, ((h / 2 + y2 * k) / h) * 100]];
       }),
     );
   };
 
+  const tilt = tiltScene(map, map.querySelector('.brain-wrap'), 8, 12); // only the brain turns, the bubbles float separately
   animate(map, orbs, lines, regionPoints);
-  tiltScene(map, map.querySelector('.brain-wrap'), 8, 12); // only the brain turns, the bubbles float separately
   lightOrbs(map, orbs);
   const visuals = byId([...outsideRegions, ...insideRegions]);
   [...outsideHits, ...insideHits].forEach((hit) => tiltOnHover(hit, brain, 12, visuals.get(hit.dataset.id)));

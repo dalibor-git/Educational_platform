@@ -79,10 +79,11 @@ export function animate(map, orbs, lines, otherPoints = () => ({})) {
 
 // Turn an element (e.g. the brain) towards the pointer (up to maxX / maxY degrees).
 // Without a pointer it sways slowly, so it never stands completely still.
+// Returns the current angles { x, y } in degrees (updated every frame).
 export function tiltScene(map, el, maxX = 6, maxY = 8) {
-  if (reduceMotion) return;
-  const pointer = trackPointer(map);
   const now = { x: 0, y: 0 };
+  if (reduceMotion) return now;
+  const pointer = trackPointer(map);
   function frame(t) {
     let x, y;
     if (pointer.inside) {
@@ -98,6 +99,7 @@ export function tiltScene(map, el, maxX = 6, maxY = 8) {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+  return now;
 }
 
 // Tilt one element towards the pointer while hovered.
