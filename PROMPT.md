@@ -16,7 +16,7 @@ An educational platform on natural sciences for students and the general public 
 ## Scope for now
 
 - Frontend only. No backend, database, login or user accounts.
-- The code lives in a GitHub repository (I'll connect it). Use clean commits with clear messages.
+- The code lives in a GitHub repository (https://github.com/dalibor-git/Educational_platform.git). Use clean commits with clear messages.
 - Runs locally first. Later it will be deployed on **Cloudflare Workers** (static assets). Choose a setup that builds to static files and deploys there without major changes.
 
 ## Tech stack
