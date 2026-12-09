@@ -50,30 +50,42 @@ const views = [
             <div class={`view view-${key}`} style={`--ar: ${data.width} / ${data.height}`} inert={key === 'inside'}>
               {data.layers.map((l) =>
                 l.clickable ? (
-                  <a
+                  <div
                     class="region"
-                    href={href(l.name)}
+                    aria-hidden="true"
                     data-id={prefix + l.id}
-                    data-fx={l.lx / data.width}
-                    data-fy={l.ly / data.height}
                     data-c1={l.c1}
                     data-c2={l.c2}
                     style={`--ox: ${(l.lx / data.width) * 100}%; --oy: ${(l.ly / data.height) * 100}%`}
                   >
                     {Array.from({ length: SIDE_LAYERS }, (_, i) => (
                       <svg class="side" style={`--i: ${i + 1}`} viewBox={`0 0 ${data.width} ${data.height}`} aria-hidden="true">
-                        <path d={l.outline} fill={l.side} mask={`url(#${l.mask})`} />
+                        {/* the outline is defined once and reused by the other side layers and the hover area */}
+                        {i === 0 && <defs><g id={`outline-${prefix}${l.id}`}>{l.outline.map((d) => <path d={d} />)}</g></defs>}
+                        <use href={`#outline-${prefix}${l.id}`} fill={l.side} mask={`url(#${l.mask})`} />
                       </svg>
                     ))}
                     <svg class="art" viewBox={`0 0 ${data.width} ${data.height}`} aria-hidden="true" set:html={l.svg} />
                     <span class="region-label">{l.name}</span>
-                  </a>
+                  </div>
                 ) : (
                   <div class="layer">
                     <svg class="art" viewBox={`0 0 ${data.width} ${data.height}`} aria-hidden="true" set:html={l.svg} />
                   </div>
                 ),
               )}
+              {/* Flat, invisible hover areas on top: they stay in place while the parts lift,
+                  and are cut exactly to each part's visible shape */}
+              <svg class="hits" viewBox={`0 0 ${data.width} ${data.height}`}>
+                {data.layers.filter((l) => l.clickable).map((l) => (
+                  <a class="hit" href={href(l.name)} data-id={prefix + l.id} aria-label={l.name}>
+                    {l.clip && (
+                      <clipPath id={`hit-${prefix}${l.id}`}><polygon points={l.clip} /></clipPath>
+                    )}
+                    <use href={`#outline-${prefix}${l.id}`} clip-path={l.clip ? `url(#hit-${prefix}${l.id})` : undefined} />
+                  </a>
+                ))}
+              </svg>
             </div>
           ))}
           <button class="view-toggle" type="button" aria-pressed="false">Look inside</button>
@@ -157,16 +169,19 @@ const views = [
   .map.is-inside .view-outside { opacity: 0; transform: rotateY(-35deg) scale(0.9); }
   .map.is-inside .view-inside { opacity: 1; transform: none; }
 
-  /* Every layer covers the whole view, only the base shape reacts to the pointer */
+  /* Every layer covers the whole view; only the hit areas react to the pointer */
   .layer, .region {
     position: absolute;
     inset: 0;
     pointer-events: none;
     transform-style: preserve-3d;
   }
-  .art, .side { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .art, .side, .hits { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .art { transition: filter 0.4s, opacity 0.3s; }
-  .art :global(.shape) { pointer-events: visiblePainted; cursor: pointer; }
+  .hits { pointer-events: none; transform: translateZ(1px); }
+  .hit use { fill: transparent; stroke: transparent; stroke-width: 4; pointer-events: visible; cursor: pointer; }
+  .hit:focus-visible { outline: none; }
+  .hit:focus-visible use { stroke: var(--ink); stroke-width: 3; }
 
   /* Thickness: copies of the outline stacked behind the part, each a bit darker */
   .side {
@@ -183,7 +198,6 @@ const views = [
     transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(var(--lift, 0px)) scale(var(--scale, 1));
     transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  .region:focus-visible { outline: none; }
 
   .region-label {
     position: absolute;
@@ -202,16 +216,14 @@ const views = [
   }
   /* Inner parts are small, so their labels only show on hover */
   .view-inside .region-label { opacity: 0; }
-  .view-inside .region.active .region-label,
-  .view-inside .region:focus-visible .region-label { opacity: 1; }
+  .view-inside .region.active .region-label { opacity: 1; }
 
   /* Hover: the part comes out of the brain */
-  .region:hover, .region:focus-visible, .region.active { --lift: 70px; --scale: 1.05; }
-  .region:hover .art, .region:focus-visible .art, .region.active .art { filter: drop-shadow(0 30px 26px rgb(70 60 140 / 0.35)); }
-  .region.linked { --lift: 30px; }
+  .region.active { --lift: 45px; --scale: 1.04; }
+  .region.active .art { filter: drop-shadow(0 24px 22px rgb(70 60 140 / 0.35)); }
+  .region.linked { --lift: 20px; }
   .art :global(.tint) { transition: opacity 0.4s; }
-  .region:hover .art :global(.tint), .region.active .art :global(.tint), .region.linked .art :global(.tint) { opacity: 0.8; }
-  .region:focus-visible :global(.shape) { stroke: var(--ink); stroke-width: 3; }
+  .region.active .art :global(.tint), .region.linked .art :global(.tint) { opacity: 0.8; }
   .map.has-active .region:not(.active, .linked) .art { opacity: 0.55; }
   .map.has-active .region:not(.active, .linked) .side { opacity: 0.3; }
 
@@ -302,7 +314,7 @@ const views = [
   @media (prefers-reduced-motion: reduce) {
     .view, .region, .parts { transition: none; }
     .view-inside, .map.is-inside .view-outside { transform: none; }
-    .region:hover, .region:focus-visible, .region.active, .region.linked { --lift: 0px; --scale: 1.02; }
+    .region.active, .region.linked { --lift: 0px; --scale: 1.02; }
   }
 </style>
 
@@ -315,30 +327,31 @@ const views = [
   const insideView = map.querySelector('.view-inside');
   const outsideRegions = [...outsideView.querySelectorAll('.region')];
   const insideRegions = [...insideView.querySelectorAll('.region')];
+  const outsideHits = [...outsideView.querySelectorAll('.hit')];
+  const insideHits = [...insideView.querySelectorAll('.hit')];
+  const byId = (els) => new Map(els.map((el) => [el.dataset.id, el]));
   const orbs = [...map.querySelectorAll('.orb')];
   const lines = [...map.querySelectorAll('.links line')];
   const parts = map.querySelector('.parts');
   const toggle = map.querySelector('.view-toggle');
 
-  // Where each outside region's lines attach, in % of the map
+  // Lines attach to the region labels, read every frame because the brain moves on its own
+  const outsideLabels = outsideRegions.map((r) => [r.dataset.id, r.querySelector('.region-label')]);
   const regionPoints = () => {
-    const left = brain.offsetLeft + outsideView.offsetLeft;
-    const top = brain.offsetTop + outsideView.offsetTop;
+    const m = map.getBoundingClientRect();
     return Object.fromEntries(
-      outsideRegions.map((r) => [
-        r.dataset.id,
-        [
-          ((left + r.dataset.fx * outsideView.offsetWidth) / map.clientWidth) * 100,
-          ((top + r.dataset.fy * outsideView.offsetHeight) / map.clientHeight) * 100,
-        ],
-      ]),
+      outsideLabels.map(([id, label]) => {
+        const r = label.getBoundingClientRect();
+        return [id, [((r.left + r.width / 2 - m.left) / m.width) * 100, ((r.top + r.height / 2 - m.top) / m.height) * 100]];
+      }),
     );
   };
 
   animate(map, orbs, lines, regionPoints);
-  tiltScene(map, map.querySelector('.scene'), 12, 18);
+  tiltScene(map, map.querySelector('.brain-wrap'), 8, 12); // only the brain turns, the bubbles float separately
   lightOrbs(map, orbs);
-  [...outsideRegions, ...insideRegions].forEach((region) => tiltOnHover(region, brain, 22));
+  const visuals = byId([...outsideRegions, ...insideRegions]);
+  [...outsideHits, ...insideHits].forEach((hit) => tiltOnHover(hit, brain, 12, visuals.get(hit.dataset.id)));
 
   // Bubbles take the colour of the brain part they are linked to:
   // hovering a part tints its bubbles, hovering a bubble blends the colours of its parts.
@@ -359,13 +372,14 @@ const views = [
     if (orb) tint(orb, orb.dataset.links.split(' '));
     else orbs.filter((o) => o.dataset.links.split(' ').includes(id)).forEach((o) => tint(o, [id]));
   };
-  linkHighlight(map, new Map([...orbs, ...outsideRegions].map((el) => [el.dataset.id, el])), lines, onHighlight);
+  linkHighlight(map, byId([...orbs, ...outsideHits]), lines, onHighlight, byId([...orbs, ...outsideRegions]));
 
   // Inside view: hovering a part in the panel highlights it in the brain, and the other way round
-  const insideNodes = new Map(insideRegions.map((r) => [r.dataset.id, r]));
-  linkHighlight(map, insideNodes, []);
+  const insideHitById = byId(insideHits);
+  linkHighlight(map, insideHitById, [], undefined, byId(insideRegions));
   for (const link of parts.querySelectorAll('a')) {
-    const region = insideNodes.get(link.dataset.target);
+    const region = visuals.get(link.dataset.target);
+    const hit = insideHitById.get(link.dataset.target);
     const on = () => {
       map.classList.add('has-active');
       region.classList.add('active');
@@ -380,8 +394,8 @@ const views = [
     link.addEventListener('focus', on);
     link.addEventListener('pointerleave', off);
     link.addEventListener('blur', off);
-    region.addEventListener('pointerenter', () => link.classList.add('active'));
-    region.addEventListener('pointerleave', () => link.classList.remove('active'));
+    hit.addEventListener('pointerenter', () => link.classList.add('active'));
+    hit.addEventListener('pointerleave', () => link.classList.remove('active'));
   }
 
   // Toggle between outside and inside view

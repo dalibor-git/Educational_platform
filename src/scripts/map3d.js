@@ -19,14 +19,14 @@ function trackPointer(map) {
 }
 
 // Move the orbs gently around their base position and redraw the lines.
-// Orbs near the pointer are pulled towards it a little (magnet effect).
-// Orbs need data-id, data-x, data-y (in % of the map). Optional data-px, data-py
-// are used on portrait screens; without them x and y are swapped.
-// fixedPoints() returns { id: [x, y] } for line ends that don't move (e.g. brain regions).
-export function animate(map, orbs, lines, fixedPoints = () => ({})) {
+// The orbs also shift a little against the pointer (depth effect), on their own,
+// independent of the brain. Orbs need data-id, data-x, data-y (in % of the map).
+// Optional data-px, data-py are used on portrait screens; without them x and y are swapped.
+// otherPoints() returns { id: [x, y] } for the other line ends (e.g. brain regions), read every frame.
+export function animate(map, orbs, lines, otherPoints = () => ({})) {
   const pointer = trackPointer(map);
-  const pull = orbs.map(() => ({ x: 0, y: 0 }));
-  let w, h, portrait, fixed;
+  const shift = { x: 0, y: 0 };
+  let w, h, portrait;
   const measure = () => {
     w = map.clientWidth;
     h = map.clientHeight;
@@ -36,27 +36,22 @@ export function animate(map, orbs, lines, fixedPoints = () => ({})) {
     map.style.setProperty('--mw', `${w / 100}px`);
     map.style.setProperty('--mh', `${h / 100}px`);
     map.classList.toggle('portrait', portrait);
-    fixed = fixedPoints();
   };
 
   function frame(t) {
-    const points = { ...fixed };
+    // depth shift: up to 14px against the pointer, smoothed
+    const tx = pointer.inside ? -(pointer.x / w - 0.5) * 28 : 0;
+    const ty = pointer.inside ? -(pointer.y / h - 0.5) * 28 : 0;
+    shift.x += (tx - shift.x) * 0.04;
+    shift.y += (ty - shift.y) * 0.04;
+    const points = otherPoints();
     orbs.forEach((orb, i) => {
       const d = orb.dataset;
       let [x, y] = portrait ? [+(d.px ?? d.y), +(d.py ?? d.x)] : [+d.x, +d.y];
       if (!reduceMotion) {
-        x += Math.sin(t / 4000 + i * 1.7) * 1.4;
-        y += Math.cos(t / 5200 + i * 2.3) * 1.4;
-        // Magnet: within reach, move towards the pointer (smoothed)
-        const cx = (x / 100) * w;
-        const cy = (y / 100) * h;
-        const reach = orb.offsetWidth * 1.6;
-        const dist = Math.hypot(pointer.x - cx, pointer.y - cy);
-        const k = pointer.inside && dist < reach && !orb.inert ? (1 - dist / reach) * 0.4 : 0;
-        pull[i].x += ((pointer.x - cx) * k - pull[i].x) * 0.12;
-        pull[i].y += ((pointer.y - cy) * k - pull[i].y) * 0.12;
-        x += (pull[i].x / w) * 100;
-        y += (pull[i].y / h) * 100;
+        const depth = 0.6 + (i % 3) * 0.2; // orbs at slightly different depths
+        x += Math.sin(t / 6000 + i * 1.7) * 0.6 + ((shift.x * depth) / w) * 100;
+        y += Math.cos(t / 7500 + i * 2.3) * 0.6 + ((shift.y * depth) / h) * 100;
       }
       orb.style.left = `${x}%`;
       orb.style.top = `${y}%`;
@@ -82,9 +77,9 @@ export function animate(map, orbs, lines, fixedPoints = () => ({})) {
   requestAnimationFrame(frame);
 }
 
-// Turn the whole scene towards the pointer (up to maxX / maxY degrees).
+// Turn an element (e.g. the brain) towards the pointer (up to maxX / maxY degrees).
 // Without a pointer it sways slowly, so it never stands completely still.
-export function tiltScene(map, scene, maxX = 6, maxY = 8) {
+export function tiltScene(map, el, maxX = 6, maxY = 8) {
   if (reduceMotion) return;
   const pointer = trackPointer(map);
   const now = { x: 0, y: 0 };
@@ -99,27 +94,26 @@ export function tiltScene(map, scene, maxX = 6, maxY = 8) {
     }
     now.x += (x - now.x) * 0.05;
     now.y += (y - now.y) * 0.05;
-    scene.style.transform = `rotateX(${now.x}deg) rotateY(${now.y}deg)`;
+    el.style.transform = `rotateX(${now.x}deg) rotateY(${now.y}deg)`;
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 }
 
 // Tilt one element towards the pointer while hovered.
-// Sets --rx, --ry (rotation) and --gx, --gy (light spot) measured against box.
-export function tiltOnHover(el, box = el, strength = 30) {
+// Sets --rx, --ry (rotation) and --gx, --gy (light spot) on target, measured against box.
+// el receives the pointer events (e.g. a flat hit area), target is what moves.
+export function tiltOnHover(el, box = el, strength = 30, target = el) {
   if (reduceMotion) return;
   el.addEventListener('pointermove', (e) => {
     const r = box.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width - 0.5;
     const y = (e.clientY - r.top) / r.height - 0.5;
-    el.style.setProperty('--rx', `${-y * strength}deg`);
-    el.style.setProperty('--ry', `${x * strength}deg`);
-    el.style.setProperty('--gx', `${(x + 0.5) * 100}%`);
-    el.style.setProperty('--gy', `${(y + 0.5) * 100}%`);
+    target.style.setProperty('--rx', `${-y * strength}deg`);
+    target.style.setProperty('--ry', `${x * strength}deg`);
   });
   el.addEventListener('pointerleave', () => {
-    for (const p of ['--rx', '--ry', '--gx', '--gy']) el.style.removeProperty(p);
+    for (const p of ['--rx', '--ry']) target.style.removeProperty(p);
   });
 }
 
@@ -148,23 +142,24 @@ export function lightOrbs(map, orbs) {
 }
 
 // On hover or keyboard focus: highlight a node, the nodes linked to it and their lines.
-// nodes is a Map of id -> element, lines have data-a and data-b with node ids.
+// nodes is a Map of id -> element that receives the events, lines have data-a and data-b with node ids.
+// visuals (optional) is a Map of id -> element that gets the classes, if that is a different element.
 // onChange(id or null) is called when the highlighted node changes.
-export function linkHighlight(map, nodes, lines, onChange = () => {}) {
+export function linkHighlight(map, nodes, lines, onChange = () => {}, visuals = nodes) {
   const activate = (id) => {
     map.classList.add('has-active');
-    nodes.get(id).classList.add('active');
+    visuals.get(id).classList.add('active');
     for (const line of lines) {
       const { a, b } = line.dataset;
       const on = a === id || b === id;
       line.classList.toggle('active', on);
-      if (on) nodes.get(a === id ? b : a)?.classList.add('linked');
+      if (on) visuals.get(a === id ? b : a)?.classList.add('linked');
     }
     onChange(id);
   };
   const clear = () => {
     map.classList.remove('has-active');
-    for (const el of nodes.values()) el.classList.remove('active', 'linked');
+    for (const el of visuals.values()) el.classList.remove('active', 'linked');
     for (const line of lines) line.classList.remove('active');
     onChange(null);
   };

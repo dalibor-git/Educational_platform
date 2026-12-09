@@ -1,7 +1,7 @@
 # Load a converted slide SVG as flat paths with absolute coordinates, normalised to a 1000-wide box.
 import re
-def load(svg_file, mirror=False, half=None):
-    """half='left' or 'right' keeps only the paths on that half of the slide."""
+def parse(svg_file):
+    """Read the paths of a converted slide with absolute (slide) coordinates."""
     src = open(svg_file).read()
     items, stack = [], [(1, 1, 0, 0)]
     for tok in re.finditer(r'<g transform="matrix\((-?[\d.]+) 0 0 (-?[\d.]+) (-?\d+) (-?\d+)\)">|</g>|<path ([^>]*)/>', src):
@@ -18,6 +18,40 @@ def load(svg_file, mirror=False, half=None):
             segs.append((cmd, [(A * v[i] + E, D * v[i + 1] + F) for i in range(0, len(v), 2)]))
         items.append({'segs': segs, 'fill': attrs['fill'], 'stroke': attrs.get('stroke'),
                       'sw': float(attrs.get('stroke-width', 0)) * abs(A), 'fo': attrs.get('fill-opacity'), 'so': attrs.get('stroke-opacity')})
+    return items
+
+def split_halves(items):
+    allx = [p[0] for it in items for _, ps in it['segs'] for p in ps]
+    mid = (min(allx) + max(allx)) / 2
+    centre = lambda it: sum(p[0] for _, ps in it['segs'] for p in ps) / max(1, sum(len(ps) for _, ps in it['segs']))
+    return [it for it in items if centre(it) < mid], [it for it in items if centre(it) >= mid]
+
+def bbox(items):
+    xs = [p[0] for it in items for _, ps in it['segs'] for p in ps]; ys = [p[1] for it in items for _, ps in it['segs'] for p in ps]
+    return min(xs), min(ys), max(xs), max(ys)
+
+def transform(items, fx, k):
+    for i, it in enumerate(items):
+        it['i'] = i
+        it['segs'] = [(c, [fx(x, y) for x, y in ps]) for c, ps in it['segs']]
+        it['sw'] *= k
+
+def load_pair(svg_file):
+    """Both drawings of a two-view slide (left and right) in ONE coordinate system:
+    same scale and height, the right drawing moved so the two are centred on each other."""
+    left, right = split_halves(parse(svg_file))
+    lx0, ly0, lx1, ly1 = bbox(left); rx0, ry0, rx1, ry1 = bbox(right)
+    pad = 0.02 * (lx1 - lx0); x0, y0 = lx0 - pad, min(ly0, ry0) - pad
+    k = 1000 / (lx1 - lx0 + 2 * pad)
+    dx = (lx0 + lx1) / 2 - (rx0 + rx1) / 2
+    transform(left, lambda x, y: ((x - x0) * k, (y - y0) * k), k)
+    transform(right, lambda x, y: ((x + dx - x0) * k, (y - y0) * k), k)
+    H = round((max(ly1, ry1) - y0 + pad) * k)
+    return left, right, H
+
+def load(svg_file, mirror=False, half=None):
+    """half='left' or 'right' keeps only the paths on that half of the slide."""
+    items = parse(svg_file)
     if half:
         allx = [p[0] for it in items for _, ps in it['segs'] for p in ps]
         mid = (min(allx) + max(allx)) / 2
