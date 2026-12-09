@@ -9,7 +9,14 @@ export const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').match
 export function animate(map, orbs, lines, fixedPoints = () => ({})) {
   let portrait, fixed;
   const measure = () => {
-    portrait = map.clientWidth < map.clientHeight;
+    const w = map.clientWidth;
+    const h = map.clientHeight;
+    portrait = w < h;
+    // Size units for the CSS: --u = 1% of the shorter side, --mw / --mh = 1% of width / height
+    map.style.setProperty('--u', `${Math.min(w, h) / 100}px`);
+    map.style.setProperty('--mw', `${w / 100}px`);
+    map.style.setProperty('--mh', `${h / 100}px`);
+    map.classList.toggle('portrait', portrait);
     fixed = fixedPoints();
   };
 
@@ -39,10 +46,10 @@ export function animate(map, orbs, lines, fixedPoints = () => ({})) {
   }
 
   measure();
-  addEventListener('resize', () => {
+  new ResizeObserver(() => {
     measure();
     if (reduceMotion) frame(0);
-  });
+  }).observe(map);
   requestAnimationFrame(frame);
 }
 

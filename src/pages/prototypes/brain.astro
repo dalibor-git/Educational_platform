@@ -128,12 +128,10 @@ const views = [
   .brain {
     position: relative;
     display: grid;
-    width: min(48cqw, 62cqh * 1.03);
+    width: min(var(--mw) * 52, var(--mh) * 82);
     transform-style: preserve-3d;
   }
-  @container (orientation: portrait) {
-    .brain { width: min(90cqw, 46cqh * 1.03); }
-  }
+  .map.portrait .brain { width: min(var(--mw) * 90, var(--mh) * 47); }
 
   /* Both views sit in the same spot, one is shown at a time */
   .view {
@@ -176,7 +174,7 @@ const views = [
     padding: 0.2em 0.6em;
     border-radius: 999px;
     background: rgb(255 255 255 / 0.8);
-    font-size: clamp(10px, 1.5cqmin, 14px);
+    font-size: clamp(10px, calc(var(--u) * 1.5), 14px);
     font-weight: 600;
     white-space: nowrap;
     pointer-events: none;
@@ -220,7 +218,7 @@ const views = [
     position: absolute;
     right: var(--gutter);
     top: 50%;
-    width: min(16rem, 28cqw);
+    width: min(16rem, var(--mw) * 28);
     padding: 1rem 1.1rem;
     border-radius: 1.2rem;
     background: rgb(255 255 255 / 0.75);
@@ -252,24 +250,22 @@ const views = [
   }
   .parts a:hover, .parts a:focus-visible, .parts a.active { background: var(--neuro-1); }
 
-  @container (orientation: portrait) {
-    .parts {
-      top: auto;
-      bottom: 0.5rem;
-      left: var(--gutter);
-      right: var(--gutter);
-      width: auto;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem 1rem;
-      padding: 0.7rem 0.8rem;
-      transform: translateY(16px);
-    }
-    .map.is-inside .parts { transform: none; }
-    .parts section + section { margin-top: 0; }
-    .parts ul { display: flex; flex-wrap: wrap; }
-    .parts a { font-size: 0.8rem; padding: 0.25rem 0.5rem; }
+  .map.portrait .parts {
+    top: auto;
+    bottom: 0.5rem;
+    left: var(--gutter);
+    right: var(--gutter);
+    width: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    padding: 0.7rem 0.8rem;
+    transform: translateY(16px);
   }
+  .map.portrait.is-inside .parts { transform: none; }
+  .map.portrait .parts section + section { margin-top: 0; }
+  .map.portrait .parts ul { display: flex; flex-wrap: wrap; }
+  .map.portrait .parts a { font-size: 0.8rem; padding: 0.25rem 0.5rem; }
 
   .credit { margin: 0; padding: 0.4rem var(--gutter) 0.8rem; font-size: 0.75rem; color: var(--muted); }
   .credit a { color: inherit; }

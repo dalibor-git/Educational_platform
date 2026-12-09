@@ -86,8 +86,8 @@ const { title, current } = Astro.props;
   .chip { display: inline-block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); background: rgb(255 255 255 / 0.7); padding: 0.3rem 0.7rem; border-radius: 999px; }
   .note { font-size: 0.8rem; margin-top: 0.3rem !important; }
 
-  /* Map area: a 3D stage, sizes inside scale with it (cqmin = 1% of its shorter side) */
-  .map { position: relative; flex: 1; min-height: 440px; container-type: size; perspective: 1400px; overflow: hidden; }
+  /* Map area: a 3D stage. JS sets --u (1% of its shorter side), --mw, --mh (1% of width, height) */
+  .map { position: relative; flex: 1; min-height: 440px; perspective: 1400px; overflow: hidden; }
   .scene { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
 
   /* Connection lines */
@@ -99,7 +99,7 @@ const { title, current } = Astro.props;
   /* Topic bubbles (orbs) */
   .orb {
     position: absolute;
-    width: calc(var(--s) * var(--k, 1) * 1cqmin);
+    width: calc(var(--s) * var(--k, 1) * var(--u, 6px));
     aspect-ratio: 1;
     border-radius: 50%;
     transform: translate(-50%, -50%) translateZ(calc(var(--s) * 1.5px));
@@ -123,7 +123,7 @@ const { title, current } = Astro.props;
     transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.4s, opacity 0.3s;
   }
   .orb-label {
-    font-size: clamp(10px, calc(var(--s) * var(--k, 1) * 0.1cqmin), 18px);
+    font-size: clamp(10px, calc(var(--s) * var(--k, 1) * var(--u, 6px) * 0.1), 18px);
     font-weight: 600;
     line-height: 1.15;
     text-wrap: balance;
@@ -140,9 +140,7 @@ const { title, current } = Astro.props;
   .orb:focus-visible { outline: none; }
   .orb:focus-visible .orb-body { outline: 3px solid var(--ink); outline-offset: 4px; }
 
-  @container (orientation: portrait) {
-    .orb { --k: 1.35; }
-  }
+  .map.portrait .orb { --k: 1.35; }
 
   .neuro { --c1: var(--neuro-1); --c2: var(--neuro-2); --glow: rgb(110 95 220 / 0.55); }
   .cog { --c1: var(--cog-1); --c2: var(--cog-2); --glow: rgb(50 160 120 / 0.5); }
