@@ -1,6 +1,6 @@
 # Build src/data/brain.json (outside and inside brain views split into hover layers).
-# Usage: python3 make_brain_data.py <slide10.svg> <slide6.svg> <output.json>
-# The slide SVGs come from pptx2svg.py, see README.md.
+# Usage: python3 make_brain_data.py <slide5.svg> <slide6.svg> <output.json>
+# The slide SVGs come from pptx2svg.py, see README.md. Both views use the same drawing style.
 import json, sys
 from brainlib import load, poly, inside, path_el, d_attr
 
@@ -8,52 +8,92 @@ def mix_white(hex_color, amount):
     c = [int(hex_color[i:i + 2], 16) for i in (1, 3, 5)]
     return '#' + ''.join(f'{round(v + (255 - v) * amount):02X}' for v in c)
 
-def split(items, colour_map, base_colours, order, recolour, big_to_back=False):
-    """Assign each path to a layer: by colour, otherwise by which base shape contains its centre."""
-    bases = {r: [poly(it) for it in items if it['fill'] in base_colours.get(r, ())] for r in order}
-    layers = {r: [] for r in order}
-    outlines = {r: [] for r in order}
-    for it in items:
-        region = colour_map.get(it['fill'])
-        pg = poly(it)
-        if big_to_back and max(p[0] for p in pg) - min(p[0] for p in pg) > 600:
-            region = 'back'
-        if region is None:
-            cx = sum(p[0] for p in pg) / len(pg); cy = sum(p[1] for p in pg) / len(pg)
-            # smallest structures are tested first, so a highlight lands on the part it sits on
-            region = next((r for r in reversed(order) if any(inside((cx, cy), b) for b in bases[r])), order[0])
-        fill, stroke = recolour(region, it)
-        cls = 'shape' if it['fill'] in base_colours.get(region, ()) else None
-        if cls: outlines[region].append(d_attr(it))
-        layers[region].append(path_el(it, fill, stroke, cls))
-    return layers, outlines
+def darken(hex_color, amount):
+    return '#' + ''.join(f'{round(int(hex_color[i:i + 2], 16) * (1 - amount)):02X}' for i in (1, 3, 5))
 
-# Outside view (lateral): one colour family per lobe, recoloured to temporary pastels
-OUT_FAMILY = {'#A0D880': 'frontal', '#CBEFB4': 'frontal', '#6666FF': 'parietal', '#A7A7F9': 'parietal',
-              '#A027A0': 'occipital', '#BC5ABF': 'occipital', '#FFB000': 'temporal', '#F7CD79': 'temporal',
-              '#E2CFD6': 'cerebellum', '#BFA5AF': 'cerebellum', '#F2E9ED': 'cerebellum',
-              '#F99BBB': 'brainstem', '#F7CBDC': 'brainstem'}
-OUT_BASE = {'frontal': {'#A0D880'}, 'parietal': {'#6666FF'}, 'occipital': {'#A027A0'},
-            'temporal': {'#FFB000'}, 'cerebellum': {'#E2CFD6'}, 'brainstem': {'#F99BBB'}}
-OUT_LIGHT = {'#CBEFB4', '#A7A7F9', '#BC5ABF', '#F7CD79', '#F2E9ED', '#F7CBDC'}
-OUT_PALETTE = {  # base, light, shadow, dark
-    'frontal': ('#CFC7FA', '#E8E3FE', '#B3A8EE', '#7E72BE'),
-    'parietal': ('#BCD7F6', '#DDEBFB', '#9DBFE8', '#6E8FB8'),
-    'occipital': ('#F4C6D7', '#FBE3EC', '#E6A9BF', '#B07890'),
-    'temporal': ('#BFE8D5', '#E0F5EB', '#9DD6BC', '#6FA88E'),
-    'cerebellum': ('#FBDCC8', '#FDEEE4', '#EBC0A4', '#B98A6E'),
-    'brainstem': ('#F3E2B3', '#FAF1D6', '#E2CB8E', '#B39A5E'),
+def soft(it):
+    """Same softened colours in both views (white and unfilled paths stay as they are)."""
+    f = it['fill']
+    return f if f in ('none', '#FFFFFF') else mix_white(f, 0.25)
+
+def centre(pg):
+    return sum(p[0] for p in pg) / len(pg), sum(p[1] for p in pg) / len(pg)
+
+def mask(mid, H, white, black=''):
+    return (f'<defs><mask id="{mid}" maskUnits="userSpaceOnUse" x="-50" y="-50" width="1100" height="{H + 100}">'
+            f'{white}{black}</mask></defs>')
+
+# ---------- Outside view: lateral brain (left half of slide 5) ----------
+# The cortex is one drawing; lobes are cut out of it with these polygons, which follow the
+# visible sulci (central sulcus, lateral fissure) and the usual line to the occipital lobe.
+# They are approximate, textbook-level boundaries.
+C = [(536, -60), (536, 32), (514, 182), (498, 373), (492, 426)]  # central sulcus
+F = [(268, 575), (300, 536), (409, 468)]                        # lateral fissure, front part
+F_BACK = [(545, 400), (636, 359), (736, 345)]                   # lateral fissure, back part
+P = [(855, -60), (845, 205), (832, 420), (818, 636), (818, 1010)]  # towards the occipital lobe
+LOBES = {
+    'frontal': [(-60, -60)] + C + [(409, 468), (300, 536), (268, 575), (230, 700), (-60, 700)],
+    'parietal': C + F_BACK + [P[2], P[1], P[0]],
+    'occipital': [P[0], (1060, -60), (1060, 1010), P[4], P[3], P[2], P[1]],
+    'temporal': F + [C[-1]] + F_BACK + [P[2], P[3], P[4], (230, 1010), (230, 700)],
 }
 
-def out_recolour(region, it):
-    if region == 'back':
-        return ('#5d5975' if it['fill'] == '#333333' else it['fill']), '#5d5975'
-    base, light, shadow, dark = OUT_PALETTE[region]
-    f = it['fill']
-    fill = base if f in OUT_BASE[region] else light if f in OUT_LIGHT else shadow if f == '#BFA5AF' else dark if f == '#333333' else f
-    return fill, dark
+LOBE_TINT = {'frontal': '#B9AEF5', 'parietal': '#9EC4F2', 'occipital': '#F0A9C3', 'temporal': '#9FDDBF'}
+CEREBELLUM = {'#A87580', '#BB939B'}
+BRAINSTEM = {'#ECD6D8', '#DAB0B6'}
+OUT_REGIONS = {  # name, label x, label y
+    'brainstem': ('Brainstem', 590, 880), 'cerebellum': ('Cerebellum', 765, 790),
+    'frontal': ('Frontal lobe', 240, 330), 'parietal': ('Parietal lobe', 680, 210),
+    'occipital': ('Occipital lobe', 925, 440), 'temporal': ('Temporal lobe', 570, 570),
+}
 
-# Inside view (midline cut): colours mapped to structures, small parts stay in 'detail'
+def outside_view(items, H):
+    bases = {'cerebellum': [poly(it) for it in items if it['fill'] in CEREBELLUM],
+             'brainstem': [poly(it) for it in items if it['fill'] in BRAINSTEM]}
+    silhouette = next(it for it in items if it['fill'] == '#EDECF1')
+    groups = {r: [] for r in OUT_REGIONS}
+    for it in items:
+        pg = poly(it)
+        part = 'cerebellum' if it['fill'] in CEREBELLUM else 'brainstem' if it['fill'] in BRAINSTEM else None
+        if part is None and it is not silhouette:
+            c = centre(pg)
+            part = next((k for k in ('cerebellum', 'brainstem') if any(inside(c, b) for b in bases[k])), None)
+        if part:
+            groups[part].append(it)
+            continue
+        # cortex paths go to every lobe they reach; the lobe mask cuts them at the boundary
+        for lobe, polygon in LOBES.items():
+            if any(inside(p, polygon) for p in pg[::2]):
+                groups[lobe].append(it)
+
+    cortex_d = d_attr(silhouette)
+    outline = {'cerebellum': ' '.join(d_attr(it) for it in items if it['fill'] in CEREBELLUM),
+               'brainstem': ' '.join(d_attr(it) for it in items if it['fill'] in BRAINSTEM)}
+    layers = []
+    for rid, (name, lx, ly) in OUT_REGIONS.items():
+        mid = f'mask-{rid}'
+        paths = ''.join(path_el(it, soft(it), cls='shape' if it is silhouette or it['fill'] in CEREBELLUM | BRAINSTEM else None)
+                        for it in groups[rid])
+        if rid in LOBES:
+            pts = ' '.join(f'{x},{y}' for x, y in LOBES[rid])
+            tint = LOBE_TINT[rid]
+            svg = (mask(mid, H, f'<polygon points="{pts}" fill="white" stroke="white" stroke-width="2"/>') + f'<g mask="url(#{mid})">{paths}'
+                   f'<path class="tint" d="{cortex_d}" fill="{tint}" opacity="0.45" style="mix-blend-mode:multiply"/></g>')
+            colours = {'c1': mix_white(tint, 0.35), 'c2': tint, 'side': darken(mix_white(tint, 0.3), 0.18)}
+            own = cortex_d
+        else:
+            # cerebellum and brainstem sit partly behind the cortex: hide what is covered
+            black = f'<path d="{cortex_d}" fill="black"/>'
+            if rid == 'brainstem': black += f'<path d="{outline["cerebellum"]}" fill="black"/>'
+            svg = mask(mid, H, f'<path d="{outline[rid]}" fill="white" stroke="white" stroke-width="4"/>', black) + f'<g mask="url(#{mid})">{paths}</g>'
+            main = '#A87580' if rid == 'cerebellum' else '#ECD6D8'
+            colours = {'c1': mix_white(main, 0.4), 'c2': main, 'side': darken(main, 0.2)}
+            own = outline[rid]
+        layers.append({'id': rid, 'svg': svg, 'clickable': True, 'name': name, 'lx': lx, 'ly': ly,
+                       'mask': mid, 'outline': own, **colours})
+    return {'width': 1000, 'height': H, 'layers': layers}
+
+# ---------- Inside view: midline cut (slide 6, mirrored to face left) ----------
 IN_COLOURS = {
     'cortex': ['#EDECF1', '#D7D4DF'],
     'cerebellum': ['#E2BAB1', '#985A69', '#B1838C', '#FAF4F2'],
@@ -67,66 +107,47 @@ IN_COLOURS = {
 IN_MAP = {c: r for r, cs in IN_COLOURS.items() for c in cs}
 IN_BASE = {'cortex': {'#EDECF1'}, 'cerebellum': {'#E2BAB1', '#985A69'}, 'brainstem': {'#ECD6D8'},
            'callosum': {'#F3A494'}, 'thalamus': {'#DF797D'}, 'hypothalamus': {'#B1CDC7', '#389949', '#FFD54A'}}
-
-def darken(hex_color, amount):
-    return '#' + ''.join(f'{round(int(hex_color[i:i + 2], 16) * (1 - amount)):02X}' for i in (1, 3, 5))
-
-# Colours per region: c1 / c2 (light and deeper tone, used to tint bubbles), side (3D edge)
-OUT_COLOURS = {r: {'c1': p[0], 'c2': p[2], 'side': darken(p[2], 0.12)} for r, p in OUT_PALETTE.items()}
 IN_MAIN = {'cortex': '#EDECF1', 'cerebellum': '#E2BAB1', 'brainstem': '#ECD6D8',
            'callosum': '#F3A494', 'thalamus': '#DF797D', 'hypothalamus': '#B1CDC7'}
-IN_COLOURS_UI = {r: {'c1': mix_white(c, 0.5), 'c2': mix_white(c, 0.2), 'side': darken(mix_white(c, 0.3), 0.15)}
-                 for r, c in IN_MAIN.items()}
-
-def in_recolour(region, it):
-    f = it['fill']
-    return (f if f in ('none', '#FFFFFF') else mix_white(f, 0.3)), None
-
-# Region names, label positions (in viewBox units) and whether they are clickable
-OUT_REGIONS = {
-    'back': None,
-    'brainstem': ('Brainstem', 585, 665), 'cerebellum': ('Cerebellum', 755, 575),
-    'frontal': ('Frontal lobe', 190, 300), 'parietal': ('Parietal lobe', 560, 180),
-    'temporal': ('Temporal lobe', 470, 500), 'occipital': ('Occipital lobe', 860, 360),
-}
-IN_REGIONS = {
+IN_REGIONS = {  # name, panel category, label x, label y (None = not clickable)
     'cortex': ('Cerebral cortex', 'Cerebrum', 500, 90), 'cerebellum': ('Cerebellum', 'Brainstem and cerebellum', 705, 700),
     'brainstem': ('Brainstem', 'Brainstem and cerebellum', 515, 700), 'callosum': ('Corpus callosum', 'Cerebrum', 520, 330),
     'detail': None, 'thalamus': ('Thalamus', 'Diencephalon', 500, 435),
     'hypothalamus': ('Hypothalamus and pituitary', 'Diencephalon', 420, 525),
 }
 
-def build(H, split_result, regions, colours, with_group, prefix):
-    layers, outlines = split_result
-    order = list(layers)
-    out = []
-    for n, (rid, paths) in enumerate(layers.items()):
-        info = regions[rid]
-        layer = {'id': rid, 'svg': ''.join(paths), 'clickable': info is not None}
+def inside_view(items, H):
+    order = list(IN_REGIONS)
+    bases = {r: [poly(it) for it in items if it['fill'] in IN_BASE.get(r, ())] for r in order}
+    paths = {r: [] for r in order}
+    outlines = {r: [] for r in order}
+    for it in items:
+        region = IN_MAP.get(it['fill'])
+        if region is None:
+            c = centre(poly(it))
+            # smallest structures are tested first, so a highlight lands on the part it sits on
+            region = next((r for r in reversed(order) if any(inside(c, b) for b in bases[r])), order[0])
+        is_base = it['fill'] in IN_BASE.get(region, ())
+        if is_base: outlines[region].append(d_attr(it))
+        paths[region].append(path_el(it, soft(it), cls='shape' if is_base else None))
+    layers = []
+    for n, rid in enumerate(order):
+        info = IN_REGIONS[rid]
+        layer = {'id': rid, 'svg': ''.join(paths[rid]), 'clickable': info is not None}
         if info:
-            # Clip the part to what is visible: its own outline minus the parts drawn above it,
-            # so a lifted part doesn't show edges that were hidden underneath
+            # Clip the part to what is visible: its own outline minus the parts drawn above it
             own = ' '.join(outlines[rid])
-            above = ''.join(f'<path d="{" ".join(outlines[r])}" fill="black"/>' for r in order[n + 1:] if regions[r] and outlines[r])
-            mid = f'{prefix}mask-{rid}'
-            layer['svg'] = (f'<defs><mask id="{mid}" maskUnits="userSpaceOnUse" x="-50" y="-50" width="1100" height="{H + 100}">'
-                            f'<path d="{own}" fill="white" stroke="white" stroke-width="4"/>{above}</mask></defs>'
-                            f'<g mask="url(#{mid})">{layer["svg"]}</g>')
-            layer['mask'] = mid
-            layer['name'] = info[0]
-            layer['outline'] = own
-            layer.update(colours[rid])
-            if with_group: layer['group'], layer['lx'], layer['ly'] = info[1], info[2], info[3]
-            else: layer['lx'], layer['ly'] = info[1], info[2]
-        out.append(layer)
-    return {'width': 1000, 'height': H, 'layers': out}
+            above = ''.join(f'<path d="{" ".join(outlines[r])}" fill="black"/>' for r in order[n + 1:] if IN_REGIONS[r] and outlines[r])
+            mid = f'in-mask-{rid}'
+            layer['svg'] = mask(mid, H, f'<path d="{own}" fill="white" stroke="white" stroke-width="4"/>', above) + f'<g mask="url(#{mid})">{layer["svg"]}</g>'
+            main = IN_MAIN[rid]
+            layer.update({'name': info[0], 'group': info[1], 'lx': info[2], 'ly': info[3], 'mask': mid, 'outline': own,
+                          'c1': mix_white(main, 0.5), 'c2': main, 'side': darken(main, 0.18)})
+        layers.append(layer)
+    return {'width': 1000, 'height': H, 'layers': layers}
 
-slide10, slide6, output = sys.argv[1:4]
-items, H = load(slide10)
-outside = split(items, OUT_FAMILY, OUT_BASE, list(OUT_REGIONS), out_recolour, big_to_back=True)
-items6, H6 = load(slide6, mirror=True)  # mirrored so both views face left
-inside_layers = split(items6, IN_MAP, IN_BASE, list(IN_REGIONS), in_recolour)
-data = {'outside': build(H, outside, OUT_REGIONS, OUT_COLOURS, False, ''), 'inside': build(H6, inside_layers, IN_REGIONS, IN_COLOURS_UI, True, 'in-')}
+slide5, slide6, output = sys.argv[1:4]
+data = {'outside': outside_view(*load(slide5, half='left')), 'inside': inside_view(*load(slide6, mirror=True))}
 json.dump(data, open(output, 'w'))
 for view in data.values():
     print(view['height'], [(l['id'], l['svg'].count('<path')) for l in view['layers']])

@@ -123,6 +123,30 @@ export function tiltOnHover(el, box = el, strength = 30) {
   });
 }
 
+// The pointer is the light source for the orbs: the bright spot turns towards it
+// and the shadow falls away from it, so the orbs read as lit spheres.
+export function lightOrbs(map, orbs) {
+  if (reduceMotion) return;
+  map.addEventListener('pointermove', (e) => {
+    for (const orb of orbs) {
+      const r = orb.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2);
+      const dy = e.clientY - (r.top + r.height / 2);
+      const len = Math.hypot(dx, dy) || 1;
+      const reach = Math.min(1, len / r.width); // light sits closer to the centre when the pointer is on the orb
+      const ux = (dx / len) * reach;
+      const uy = (dy / len) * reach;
+      orb.style.setProperty('--gx', `${50 + ux * 28}%`);
+      orb.style.setProperty('--gy', `${50 + uy * 28}%`);
+      orb.style.setProperty('--sx', `${-ux * 18}px`);
+      orb.style.setProperty('--sy', `${16 - uy * 14}px`);
+    }
+  });
+  map.addEventListener('pointerleave', () => {
+    for (const orb of orbs) for (const p of ['--gx', '--gy', '--sx', '--sy']) orb.style.removeProperty(p);
+  });
+}
+
 // On hover or keyboard focus: highlight a node, the nodes linked to it and their lines.
 // nodes is a Map of id -> element, lines have data-a and data-b with node ids.
 // onChange(id or null) is called when the highlighted node changes.

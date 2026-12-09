@@ -31,9 +31,9 @@ const views = [
 ];
 ---
 
-<PrototypeLayout title="Prototype B: Brain map" current="brain">
+<PrototypeLayout title="Brain map">
   <div class="intro overlay">
-    <span class="chip">Prototype B</span>
+    <span class="chip">Prototype</span>
     <h1>Explore the brain and the mind</h1>
     <p class="note">Topic names, links and categories are drafts for testing the layout.</p>
   </div>
@@ -76,6 +76,7 @@ const views = [
               )}
             </div>
           ))}
+          <button class="view-toggle" type="button" aria-pressed="false">Look inside</button>
         </div>
       </div>
 
@@ -95,8 +96,6 @@ const views = [
         </a>
       ))}
     </div>
-
-    <button class="view-toggle" type="button" aria-pressed="false">Look inside</button>
 
     <nav class="parts" aria-label="Inner brain parts" inert>
       {groups.map((g) => (
@@ -138,7 +137,7 @@ const views = [
   .brain {
     position: relative;
     display: grid;
-    width: min(var(--mw) * 60, var(--mh) * 100);
+    width: min(var(--mw) * 58, var(--mh) * 90);
     transform-style: preserve-3d;
   }
   .map.portrait .brain { width: min(var(--mw) * 94, var(--mh) * 62); }
@@ -154,7 +153,7 @@ const views = [
     transform-style: preserve-3d;
     transition: opacity 0.6s, transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  .view-inside { width: 78%; opacity: 0; transform: rotateY(35deg) scale(0.9); }
+  .view-inside { opacity: 0; transform: rotateY(35deg) scale(0.9); }
   .map.is-inside .view-outside { opacity: 0; transform: rotateY(-35deg) scale(0.9); }
   .map.is-inside .view-inside { opacity: 1; transform: none; }
 
@@ -210,17 +209,18 @@ const views = [
   .region:hover, .region:focus-visible, .region.active { --lift: 70px; --scale: 1.05; }
   .region:hover .art, .region:focus-visible .art, .region.active .art { filter: drop-shadow(0 30px 26px rgb(70 60 140 / 0.35)); }
   .region.linked { --lift: 30px; }
+  .art :global(.tint) { transition: opacity 0.4s; }
+  .region:hover .art :global(.tint), .region.active .art :global(.tint), .region.linked .art :global(.tint) { opacity: 0.8; }
   .region:focus-visible :global(.shape) { stroke: var(--ink); stroke-width: 3; }
   .map.has-active .region:not(.active, .linked) .art { opacity: 0.55; }
   .map.has-active .region:not(.active, .linked) .side { opacity: 0.3; }
 
-  /* Toggle button at the bottom of the map */
+  /* Toggle button floats at the top right corner of the brain */
   .view-toggle {
     position: absolute;
-    left: 50%;
-    bottom: 1.2rem;
-    translate: -50% 0;
-    z-index: 2;
+    right: -2%;
+    top: 4%;
+    pointer-events: auto;
     font: inherit;
     font-size: 0.95rem;
     font-weight: 600;
@@ -231,9 +231,10 @@ const views = [
     background: #fff;
     box-shadow: 0 8px 24px -10px rgb(60 50 120 / 0.45);
     cursor: pointer;
+    transform: translateZ(60px);
     transition: box-shadow 0.3s, transform 0.3s;
   }
-  .view-toggle:hover { box-shadow: 0 14px 30px -10px rgb(60 50 120 / 0.55); transform: translateY(-2px); }
+  .view-toggle:hover { box-shadow: 0 14px 30px -10px rgb(60 50 120 / 0.55); transform: translateZ(80px); }
 
   /* Inside view: cognitive science bubbles step back, the parts panel comes in */
   .orb.cog { --c1: #ffffff; --c2: #dcdae8; --glow: rgb(90 80 150 / 0.35); }
@@ -306,7 +307,7 @@ const views = [
 </style>
 
 <script>
-  import { animate, tiltScene, tiltOnHover, linkHighlight } from '../../scripts/map3d.js';
+  import { animate, tiltScene, tiltOnHover, linkHighlight, lightOrbs } from '../../scripts/map3d.js';
 
   const map = document.getElementById('map');
   const brain = map.querySelector('.brain');
@@ -336,7 +337,7 @@ const views = [
 
   animate(map, orbs, lines, regionPoints);
   tiltScene(map, map.querySelector('.scene'), 12, 18);
-  orbs.forEach((orb) => tiltOnHover(orb));
+  lightOrbs(map, orbs);
   [...outsideRegions, ...insideRegions].forEach((region) => tiltOnHover(region, brain, 22));
 
   // Bubbles take the colour of the brain part they are linked to:
