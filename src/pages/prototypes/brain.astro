@@ -1,0 +1,226 @@
+---
+import PrototypeLayout from '../../layouts/PrototypeLayout.astro';
+
+// Stylised brain, side view facing left (simplified shapes, not anatomically exact).
+// Drawn in a 600 x 440 box. lx, ly: label position and where lines attach.
+const regions = [
+  {
+    id: 'brainstem', name: 'Brainstem', lx: 404, ly: 410, c1: '#ece6f7', c2: '#bdb2d9',
+    d: 'M 382 318 C 388 360, 384 398, 374 432 C 386 438, 404 438, 414 432 C 414 398, 422 362, 436 335 Z',
+    gyri: [],
+  },
+  {
+    id: 'cerebellum', name: 'Cerebellum', lx: 492, ly: 335, c1: '#e2e3fc', c2: '#a4a8e6',
+    d: 'M 410 318 C 430 290, 480 275, 525 280 C 565 288, 575 320, 555 345 C 530 372, 465 378, 430 360 C 410 350, 400 335, 410 318 Z',
+    gyri: ['M 430 330 C 470 315, 520 315, 555 325', 'M 440 350 C 480 340, 520 342, 545 345'],
+  },
+  {
+    id: 'occipital', name: 'Occipital lobe', lx: 497, ly: 180, c1: '#e9ddfc', c2: '#b79be8',
+    d: 'M 455 70 C 510 100, 550 150, 548 200 C 546 245, 520 270, 480 270 C 470 265, 455 255, 440 240 C 445 185, 450 125, 455 70 Z',
+    gyri: ['M 470 110 C 495 140, 505 180, 500 225'],
+  },
+  {
+    id: 'parietal', name: 'Parietal lobe', lx: 355, ly: 115, c1: '#d6e8ff', c2: '#94bdf0',
+    d: 'M 285 32 C 350 28, 410 42, 455 70 C 450 125, 445 185, 440 240 C 420 228, 405 220, 390 215 C 340 212, 290 212, 245 215 C 255 160, 268 90, 285 32 Z',
+    gyri: ['M 310 60 C 330 100, 360 120, 410 110', 'M 300 165 C 340 152, 380 175, 420 160'],
+  },
+  {
+    id: 'frontal', name: 'Frontal lobe', lx: 160, ly: 150, c1: '#e0daff', c2: '#a99cf0',
+    d: 'M 285 32 C 190 18, 95 45, 60 110 C 35 155, 40 205, 75 232 C 95 245, 110 240, 120 235 C 160 222, 205 214, 245 215 C 255 160, 268 90, 285 32 Z',
+    gyri: ['M 90 120 C 130 100, 170 110, 200 90', 'M 80 185 C 120 170, 170 180, 215 155', 'M 150 60 C 165 90, 190 115, 235 125'],
+  },
+  {
+    id: 'temporal', name: 'Temporal lobe', lx: 285, ly: 278, c1: '#d5f0f8', c2: '#8fc9dd',
+    d: 'M 120 235 C 160 222, 205 214, 245 215 C 290 212, 340 212, 390 215 C 405 220, 420 228, 440 240 C 455 255, 470 265, 480 270 C 470 300, 420 318, 360 322 C 270 328, 190 318, 150 295 C 120 278, 110 255, 120 235 Z',
+    gyri: ['M 170 262 C 230 252, 300 260, 380 248', 'M 200 296 C 260 290, 330 298, 410 285'],
+  },
+];
+
+// Cognitive science topics around the brain, with draft links to regions.
+// x, y: wide screens, px, py: portrait screens (in % of the map).
+const cog = [
+  { id: 'attention', name: 'Attention', x: 12, y: 20, px: 20, py: 12, links: ['frontal', 'parietal'] },
+  { id: 'decision', name: 'Decision making', x: 9, y: 50, px: 50, py: 9, links: ['frontal'] },
+  { id: 'language', name: 'Language', x: 12, y: 80, px: 80, py: 12, links: ['frontal', 'temporal'] },
+  { id: 'perception', name: 'Perception', x: 88, y: 20, px: 20, py: 88, links: ['occipital', 'parietal', 'temporal'] },
+  { id: 'memory', name: 'Memory', x: 91, y: 50, px: 50, py: 91, links: ['temporal'] },
+  { id: 'emotion', name: 'Emotion', x: 88, y: 80, px: 80, py: 88, links: ['temporal', 'frontal'] },
+];
+---
+
+<PrototypeLayout title="Prototype B: Brain map" current="brain">
+  <div class="intro">
+    <span class="chip">Prototype B</span>
+    <h1>Explore the brain and the mind</h1>
+    <p>Brain regions lead to neuroscience topics. Cognitive science topics float around the brain and connect to regions.</p>
+    <p class="note">Topic names and links are drafts for testing the layout.</p>
+    <ul class="legend">
+      <li><i class="dot neuro"></i>Neuroscience (brain regions)</li>
+      <li><i class="dot cog"></i>Cognitive science</li>
+    </ul>
+  </div>
+
+  <div class="map" id="map">
+    <div class="scene">
+      <svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {cog.flatMap((c) => c.links.map((r) => <line data-a={c.id} data-b={r} />))}
+      </svg>
+
+      <div class="brain-wrap">
+        <div class="brain">
+          {regions.map((r) => (
+            <a
+              class="region"
+              href={`/prototypes/library?topic=${encodeURIComponent(r.name)}&from=brain`}
+              data-id={r.id}
+              data-lx={r.lx}
+              data-ly={r.ly}
+              style={`--ox: ${(r.lx / 600) * 100}%; --oy: ${(r.ly / 440) * 100}%`}
+            >
+              <svg viewBox="0 0 600 440" aria-hidden="true">
+                <defs>
+                  <radialGradient id={`grad-${r.id}`} cx="35%" cy="30%" r="80%">
+                    <stop offset="0" stop-color="#fff" />
+                    <stop offset="0.45" stop-color={r.c1} />
+                    <stop offset="1" stop-color={r.c2} />
+                  </radialGradient>
+                </defs>
+                <path class="shape" d={r.d} fill={`url(#grad-${r.id})`} />
+                {r.gyri.map((g) => <path class="gyri" d={g} />)}
+              </svg>
+              <span class="region-label">{r.name}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+
+      {cog.map((c) => (
+        <a
+          class="orb cog"
+          href={`/prototypes/library?topic=${encodeURIComponent(c.name)}&from=brain`}
+          data-id={c.id}
+          data-x={c.x}
+          data-y={c.y}
+          data-px={c.px}
+          data-py={c.py}
+          style="--s: 16"
+        >
+          <span class="orb-body"><span class="orb-label">{c.name}</span></span>
+        </a>
+      ))}
+    </div>
+  </div>
+</PrototypeLayout>
+
+<style>
+  .brain-wrap {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    transform-style: preserve-3d;
+    pointer-events: none;
+  }
+  .brain {
+    position: relative;
+    width: min(52cqw, 70cqh * 1.364);
+    aspect-ratio: 600 / 440;
+    transform-style: preserve-3d;
+  }
+  @container (orientation: portrait) {
+    .brain { width: min(90cqw, 55cqh * 1.364); }
+  }
+
+  /* Each region is a full-size layer, only its shape reacts to the pointer */
+  .region {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    color: var(--ink);
+    text-decoration: none;
+    transform-style: preserve-3d;
+    transform-origin: var(--ox) var(--oy);
+    transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(var(--lift, 0px));
+    transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .region:focus-visible { outline: none; }
+  .region svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    filter: drop-shadow(0 10px 14px rgb(70 60 140 / 0.18));
+    transition: filter 0.4s;
+  }
+  .shape {
+    pointer-events: visiblePainted;
+    cursor: pointer;
+    stroke: var(--bg);
+    stroke-width: 5;
+    transition: opacity 0.3s;
+  }
+  .gyri {
+    fill: none;
+    stroke: #fff;
+    stroke-opacity: 0.55;
+    stroke-width: 3;
+    stroke-linecap: round;
+    pointer-events: none;
+  }
+  .region-label {
+    position: absolute;
+    left: var(--ox);
+    top: var(--oy);
+    translate: -50% -50%;
+    padding: 0.2em 0.6em;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.75);
+    font-size: clamp(10px, 1.6cqmin, 15px);
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .region:hover, .region:focus-visible, .region.active { --lift: 60px; }
+  .region:hover svg, .region.active svg { filter: drop-shadow(0 30px 30px rgb(70 60 140 / 0.35)); }
+  .region.linked { --lift: 30px; }
+  .region:focus-visible .shape { stroke: var(--ink); stroke-width: 3; }
+  .map.has-active .region:not(.active, .linked) .shape { opacity: 0.45; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .region { transition: none; }
+    .region:hover, .region:focus-visible, .region.active, .region.linked { --lift: 0px; }
+  }
+</style>
+
+<script>
+  import { animate, tiltScene, tiltOnHover, linkHighlight } from '../../scripts/map3d.js';
+
+  const map = document.getElementById('map');
+  const brain = map.querySelector('.brain');
+  const orbs = [...map.querySelectorAll('.orb')];
+  const regions = [...map.querySelectorAll('.region')];
+  const lines = [...map.querySelectorAll('.links line')];
+
+  // Where each region's lines attach, in % of the map
+  const regionPoints = () => {
+    const w = map.clientWidth;
+    const h = map.clientHeight;
+    return Object.fromEntries(
+      regions.map((r) => [
+        r.dataset.id,
+        [
+          ((brain.offsetLeft + (r.dataset.lx / 600) * brain.offsetWidth) / w) * 100,
+          ((brain.offsetTop + (r.dataset.ly / 440) * brain.offsetHeight) / h) * 100,
+        ],
+      ]),
+    );
+  };
+
+  animate(map, orbs, lines, regionPoints);
+  tiltScene(map, map.querySelector('.scene'));
+  orbs.forEach((orb) => tiltOnHover(orb));
+  regions.forEach((region) => tiltOnHover(region, brain, 16));
+  linkHighlight(map, new Map([...orbs, ...regions].map((el) => [el.dataset.id, el])), lines);
+</script>

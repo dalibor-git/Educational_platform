@@ -1,0 +1,20 @@
+---
+import PrototypeLayout from '../../layouts/PrototypeLayout.astro';
+---
+
+<PrototypeLayout title="Topic library (placeholder)">
+  <div class="intro">
+    <span class="chip">Topic library</span>
+    <h1 id="topic">Topic</h1>
+    <p>[Placeholder: the library of subtopics for this topic is built in step 5.]</p>
+    <p><a id="back" href="/prototypes">← Back to the map</a></p>
+  </div>
+</PrototypeLayout>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const topic = params.get('topic');
+  const from = params.get('from');
+  if (topic) document.getElementById('topic').textContent = topic;
+  if (from === 'bubbles' || from === 'brain') document.getElementById('back').href = `/prototypes/${from}`;
+</script>

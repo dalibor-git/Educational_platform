@@ -1,0 +1,167 @@
+---
+// Shared shell for the map prototypes (temporary, replaced in step 5).
+interface Props {
+  title: string;
+  current?: 'bubbles' | 'brain';
+}
+const { title, current } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <div class="blobs" aria-hidden="true"><span></span><span></span><span></span></div>
+    <header class="bar">
+      <a class="brand" href="/prototypes">[Platform name]</a>
+      <nav aria-label="Prototypes">
+        <a href="/prototypes/bubbles" aria-current={current === 'bubbles' ? 'page' : undefined}>A: Bubbles</a>
+        <a href="/prototypes/brain" aria-current={current === 'brain' ? 'page' : undefined}>B: Brain</a>
+      </nav>
+    </header>
+    <main><slot /></main>
+  </body>
+</html>
+
+<style is:global>
+  /* Temporary pastel colours, the real palette comes in step 4 */
+  :root {
+    --bg: #f6f5fb;
+    --ink: #26263a;
+    --muted: #605f7a;
+    --line: #8d88b8;
+    --neuro-1: #ddd7ff;
+    --neuro-2: #a99cf0;
+    --cog-1: #cff3e3;
+    --cog-2: #86d1b0;
+    --shared-1: #ffe1d3;
+    --shared-2: #f2ad8b;
+    --gutter: clamp(1rem, 4vw, 2.5rem);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    overflow-x: hidden;
+  }
+
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+  /* Soft colour blobs in the background */
+  .blobs { position: fixed; inset: 0; z-index: -1; overflow: hidden; filter: blur(80px); }
+  .blobs span { position: absolute; width: 45vmax; aspect-ratio: 1; border-radius: 50%; opacity: 0.6; }
+  .blobs span:nth-child(1) { background: var(--neuro-1); top: -15vmax; left: -10vmax; }
+  .blobs span:nth-child(2) { background: var(--cog-1); bottom: -20vmax; right: -10vmax; }
+  .blobs span:nth-child(3) { background: var(--shared-1); top: 35%; left: 40%; width: 28vmax; opacity: 0.35; }
+
+  /* Header */
+  .bar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem var(--gutter); }
+  .brand { font-weight: 700; color: var(--ink); text-decoration: none; }
+  .bar nav {
+    display: flex; gap: 0.25rem; padding: 0.25rem;
+    background: rgb(255 255 255 / 0.65); border-radius: 999px;
+    box-shadow: 0 6px 24px -10px rgb(60 50 120 / 0.3);
+  }
+  .bar nav a { padding: 0.45rem 0.9rem; border-radius: 999px; color: var(--muted); text-decoration: none; font-size: 0.9rem; font-weight: 500; }
+  .bar nav a[aria-current='page'] { background: #fff; color: var(--ink); box-shadow: 0 2px 8px -2px rgb(60 50 120 / 0.25); }
+
+  main { position: relative; flex: 1; display: flex; flex-direction: column; }
+
+  /* Intro text above the map */
+  .intro { padding: 0 var(--gutter); max-width: 44rem; }
+  .intro h1 { font-size: clamp(1.6rem, 3.2vw, 2.5rem); letter-spacing: -0.02em; line-height: 1.1; margin: 0.5rem 0 0.4rem; }
+  .intro p { margin: 0; color: var(--muted); line-height: 1.5; }
+  .chip { display: inline-block; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); background: rgb(255 255 255 / 0.7); padding: 0.3rem 0.7rem; border-radius: 999px; }
+  .note { font-size: 0.8rem; margin-top: 0.3rem !important; }
+
+  /* Map area: a 3D stage, sizes inside scale with it (cqmin = 1% of its shorter side) */
+  .map { position: relative; flex: 1; min-height: 440px; container-type: size; perspective: 1400px; overflow: hidden; }
+  .scene { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+  /* Connection lines */
+  .links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transform: translateZ(-1px); }
+  .links line { stroke: var(--line); stroke-opacity: 0.35; stroke-width: 1.2; vector-effect: non-scaling-stroke; transition: stroke-opacity 0.3s, stroke-width 0.3s; }
+  .map.has-active .links line { stroke-opacity: 0.08; }
+  .map.has-active .links line.active { stroke-opacity: 0.9; stroke-width: 2.4; }
+
+  /* Topic bubbles (orbs) */
+  .orb {
+    position: absolute;
+    width: calc(var(--s) * var(--k, 1) * 1cqmin);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    transform: translate(-50%, -50%) translateZ(calc(var(--s) * 1.5px));
+    transform-style: preserve-3d;
+    color: var(--ink);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .orb-body {
+    position: absolute; inset: 0;
+    display: grid; place-items: center;
+    padding: 14%;
+    border-radius: 50%;
+    text-align: center;
+    background: radial-gradient(circle at var(--gx, 35%) var(--gy, 28%), #fff 0%, var(--c1) 40%, var(--c2) 100%);
+    box-shadow:
+      inset -6px -10px 22px rgb(40 30 90 / 0.1),
+      inset 6px 8px 16px rgb(255 255 255 / 0.7),
+      0 22px 40px -18px var(--glow);
+    transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(var(--lift, 0px)) scale(var(--scale, 1));
+    transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.4s, opacity 0.3s;
+  }
+  .orb-label {
+    font-size: clamp(10px, calc(var(--s) * var(--k, 1) * 0.1cqmin), 18px);
+    font-weight: 600;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .orb:hover, .orb:focus-visible, .orb.active { --lift: 70px; --scale: 1.12; }
+  .orb:hover .orb-body, .orb.active .orb-body {
+    box-shadow:
+      inset -6px -10px 22px rgb(40 30 90 / 0.1),
+      inset 6px 8px 16px rgb(255 255 255 / 0.7),
+      0 44px 60px -22px var(--glow);
+  }
+  .orb.linked { --lift: 30px; }
+  .map.has-active .orb:not(.active, .linked) .orb-body { opacity: 0.5; }
+  .orb:focus-visible { outline: none; }
+  .orb:focus-visible .orb-body { outline: 3px solid var(--ink); outline-offset: 4px; }
+
+  @container (orientation: portrait) {
+    .orb { --k: 1.35; }
+  }
+
+  .neuro { --c1: var(--neuro-1); --c2: var(--neuro-2); --glow: rgb(110 95 220 / 0.55); }
+  .cog { --c1: var(--cog-1); --c2: var(--cog-2); --glow: rgb(50 160 120 / 0.5); }
+  .shared { --c1: var(--shared-1); --c2: var(--shared-2); --glow: rgb(225 125 85 / 0.5); }
+
+  /* Legend */
+  .legend {
+    width: fit-content;
+    display: flex; flex-wrap: wrap; gap: 0.4rem 1rem;
+    margin: 0.8rem 0 0; padding: 0.5rem 0.9rem; list-style: none;
+    font-size: 0.85rem; color: var(--muted);
+    background: rgb(255 255 255 / 0.65); border-radius: 999px;
+  }
+  .legend li { display: flex; align-items: center; gap: 0.4rem; }
+  .dot { width: 0.75rem; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, var(--c2)); }
+
+  /* Without motion: no drift, no tilt, only a soft highlight */
+  @media (prefers-reduced-motion: reduce) {
+    .scene, .orb-body { transition: none; }
+    .orb:hover, .orb:focus-visible, .orb.active { --lift: 0px; --scale: 1.06; }
+  }
+</style>

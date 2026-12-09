@@ -1,0 +1,81 @@
+---
+import PrototypeLayout from '../../layouts/PrototypeLayout.astro';
+
+// Draft topic names, only for testing the layout (not final content).
+// x, y: position in % of the map on wide screens (swapped on portrait screens).
+// s: bubble size.
+const topics = [
+  { id: 'neurons', name: 'Neurons & synapses', field: 'neuro', x: 16, y: 24, s: 20 },
+  { id: 'anatomy', name: 'Brain anatomy', field: 'neuro', x: 33, y: 16, s: 18 },
+  { id: 'development', name: 'Neural development', field: 'neuro', x: 27, y: 46, s: 16 },
+  { id: 'sensory', name: 'Sensory systems', field: 'neuro', x: 11, y: 52, s: 17 },
+  { id: 'motor', name: 'Motor systems', field: 'neuro', x: 20, y: 78, s: 17 },
+  { id: 'disorders', name: 'Brain disorders', field: 'neuro', x: 36, y: 74, s: 16 },
+  { id: 'perception', name: 'Perception', field: 'cog', x: 64, y: 16, s: 18 },
+  { id: 'attention', name: 'Attention', field: 'cog', x: 82, y: 22, s: 17 },
+  { id: 'memory', name: 'Memory', field: 'cog', x: 72, y: 46, s: 20 },
+  { id: 'language', name: 'Language', field: 'cog', x: 89, y: 52, s: 16 },
+  { id: 'decision', name: 'Decision making', field: 'cog', x: 66, y: 76, s: 17 },
+  { id: 'reasoning', name: 'Reasoning', field: 'cog', x: 84, y: 80, s: 16 },
+  { id: 'learning', name: 'Learning', field: 'shared', x: 50, y: 30, s: 15 },
+  { id: 'emotion', name: 'Emotion', field: 'shared', x: 50, y: 56, s: 15 },
+  { id: 'consciousness', name: 'Consciousness', field: 'shared', x: 50, y: 82, s: 15 },
+];
+
+// Draft connections between topics
+const links = [
+  ['neurons', 'anatomy'], ['neurons', 'development'], ['neurons', 'sensory'], ['anatomy', 'development'],
+  ['sensory', 'motor'], ['motor', 'disorders'], ['development', 'disorders'],
+  ['perception', 'attention'], ['perception', 'memory'], ['attention', 'memory'], ['memory', 'language'],
+  ['memory', 'decision'], ['decision', 'reasoning'], ['language', 'reasoning'],
+  ['learning', 'neurons'], ['learning', 'memory'], ['emotion', 'disorders'], ['emotion', 'decision'],
+  ['consciousness', 'attention'], ['consciousness', 'disorders'], ['sensory', 'perception'],
+];
+---
+
+<PrototypeLayout title="Prototype A: Floating bubbles" current="bubbles">
+  <div class="intro">
+    <span class="chip">Prototype A</span>
+    <h1>Explore the brain and the mind</h1>
+    <p>Hover a topic to see its connections, click to open its library.</p>
+    <p class="note">Topic names and links are drafts for testing the layout.</p>
+    <ul class="legend">
+      <li><i class="dot neuro"></i>Neuroscience</li>
+      <li><i class="dot cog"></i>Cognitive science</li>
+      <li><i class="dot shared"></i>Shared</li>
+    </ul>
+  </div>
+
+  <div class="map" id="map">
+    <div class="scene">
+      <svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {links.map(([a, b]) => <line data-a={a} data-b={b} />)}
+      </svg>
+      {topics.map((t) => (
+        <a
+          class={`orb ${t.field}`}
+          href={`/prototypes/library?topic=${encodeURIComponent(t.name)}&from=bubbles`}
+          data-id={t.id}
+          data-x={t.x}
+          data-y={t.y}
+          style={`--s: ${t.s}`}
+        >
+          <span class="orb-body"><span class="orb-label">{t.name}</span></span>
+        </a>
+      ))}
+    </div>
+  </div>
+</PrototypeLayout>
+
+<script>
+  import { animate, tiltScene, tiltOnHover, linkHighlight } from '../../scripts/map3d.js';
+
+  const map = document.getElementById('map');
+  const orbs = [...map.querySelectorAll('.orb')];
+  const lines = [...map.querySelectorAll('.links line')];
+
+  animate(map, orbs, lines);
+  tiltScene(map, map.querySelector('.scene'));
+  orbs.forEach((orb) => tiltOnHover(orb));
+  linkHighlight(map, new Map(orbs.map((orb) => [orb.dataset.id, orb])), lines);
+</script>
