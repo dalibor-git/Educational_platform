@@ -2,7 +2,7 @@
 # Usage: python3 make_brain_data.py <slide10.svg> <slide6.svg> <output.json>
 # The slide SVGs come from pptx2svg.py, see README.md.
 import json, sys
-from brainlib import load, poly, inside, path_el
+from brainlib import load, poly, inside, path_el, d_attr
 
 def mix_white(hex_color, amount):
     c = [int(hex_color[i:i + 2], 16) for i in (1, 3, 5)]
@@ -12,6 +12,7 @@ def split(items, colour_map, base_colours, order, recolour, big_to_back=False):
     """Assign each path to a layer: by colour, otherwise by which base shape contains its centre."""
     bases = {r: [poly(it) for it in items if it['fill'] in base_colours.get(r, ())] for r in order}
     layers = {r: [] for r in order}
+    outlines = {r: [] for r in order}
     for it in items:
         region = colour_map.get(it['fill'])
         pg = poly(it)
@@ -23,8 +24,9 @@ def split(items, colour_map, base_colours, order, recolour, big_to_back=False):
             region = next((r for r in reversed(order) if any(inside((cx, cy), b) for b in bases[r])), order[0])
         fill, stroke = recolour(region, it)
         cls = 'shape' if it['fill'] in base_colours.get(region, ()) else None
+        if cls: outlines[region].append(d_attr(it))
         layers[region].append(path_el(it, fill, stroke, cls))
-    return layers
+    return layers, outlines
 
 # Outside view (lateral): one colour family per lobe, recoloured to temporary pastels
 OUT_FAMILY = {'#A0D880': 'frontal', '#CBEFB4': 'frontal', '#6666FF': 'parietal', '#A7A7F9': 'parietal',
@@ -66,6 +68,16 @@ IN_MAP = {c: r for r, cs in IN_COLOURS.items() for c in cs}
 IN_BASE = {'cortex': {'#EDECF1'}, 'cerebellum': {'#E2BAB1', '#985A69'}, 'brainstem': {'#ECD6D8'},
            'callosum': {'#F3A494'}, 'thalamus': {'#DF797D'}, 'hypothalamus': {'#B1CDC7', '#389949', '#FFD54A'}}
 
+def darken(hex_color, amount):
+    return '#' + ''.join(f'{round(int(hex_color[i:i + 2], 16) * (1 - amount)):02X}' for i in (1, 3, 5))
+
+# Colours per region: c1 / c2 (light and deeper tone, used to tint bubbles), side (3D edge)
+OUT_COLOURS = {r: {'c1': p[0], 'c2': p[2], 'side': darken(p[2], 0.12)} for r, p in OUT_PALETTE.items()}
+IN_MAIN = {'cortex': '#EDECF1', 'cerebellum': '#E2BAB1', 'brainstem': '#ECD6D8',
+           'callosum': '#F3A494', 'thalamus': '#DF797D', 'hypothalamus': '#B1CDC7'}
+IN_COLOURS_UI = {r: {'c1': mix_white(c, 0.5), 'c2': mix_white(c, 0.2), 'side': darken(mix_white(c, 0.3), 0.15)}
+                 for r, c in IN_MAIN.items()}
+
 def in_recolour(region, it):
     f = it['fill']
     return (f if f in ('none', '#FFFFFF') else mix_white(f, 0.3)), None
@@ -84,13 +96,26 @@ IN_REGIONS = {
     'hypothalamus': ('Hypothalamus and pituitary', 'Diencephalon', 420, 525),
 }
 
-def build(items, H, layers, regions, with_group):
+def build(H, split_result, regions, colours, with_group, prefix):
+    layers, outlines = split_result
+    order = list(layers)
     out = []
-    for rid, paths in layers.items():
+    for n, (rid, paths) in enumerate(layers.items()):
         info = regions[rid]
         layer = {'id': rid, 'svg': ''.join(paths), 'clickable': info is not None}
         if info:
+            # Clip the part to what is visible: its own outline minus the parts drawn above it,
+            # so a lifted part doesn't show edges that were hidden underneath
+            own = ' '.join(outlines[rid])
+            above = ''.join(f'<path d="{" ".join(outlines[r])}" fill="black"/>' for r in order[n + 1:] if regions[r] and outlines[r])
+            mid = f'{prefix}mask-{rid}'
+            layer['svg'] = (f'<defs><mask id="{mid}" maskUnits="userSpaceOnUse" x="-50" y="-50" width="1100" height="{H + 100}">'
+                            f'<path d="{own}" fill="white" stroke="white" stroke-width="4"/>{above}</mask></defs>'
+                            f'<g mask="url(#{mid})">{layer["svg"]}</g>')
+            layer['mask'] = mid
             layer['name'] = info[0]
+            layer['outline'] = own
+            layer.update(colours[rid])
             if with_group: layer['group'], layer['lx'], layer['ly'] = info[1], info[2], info[3]
             else: layer['lx'], layer['ly'] = info[1], info[2]
         out.append(layer)
@@ -101,7 +126,7 @@ items, H = load(slide10)
 outside = split(items, OUT_FAMILY, OUT_BASE, list(OUT_REGIONS), out_recolour, big_to_back=True)
 items6, H6 = load(slide6, mirror=True)  # mirrored so both views face left
 inside_layers = split(items6, IN_MAP, IN_BASE, list(IN_REGIONS), in_recolour)
-data = {'outside': build(items, H, outside, OUT_REGIONS, False), 'inside': build(items6, H6, inside_layers, IN_REGIONS, True)}
+data = {'outside': build(H, outside, OUT_REGIONS, OUT_COLOURS, False, ''), 'inside': build(H6, inside_layers, IN_REGIONS, IN_COLOURS_UI, True, 'in-')}
 json.dump(data, open(output, 'w'))
 for view in data.values():
     print(view['height'], [(l['id'], l['svg'].count('<path')) for l in view['layers']])

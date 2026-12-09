@@ -5,16 +5,17 @@ import brain from '../../data/brain.json';
 
 const { outside, inside } = brain;
 const href = (name: string) => `/prototypes/library?topic=${encodeURIComponent(name)}&from=brain`;
+const SIDE_LAYERS = 8; // stacked copies behind each part that give it thickness
 
 // Cognitive science topics around the brain, with draft links to outside regions.
 // x, y: wide screens, px, py: portrait screens (in % of the map).
 const cog = [
-  { id: 'attention', name: 'Attention', x: 12, y: 20, px: 20, py: 12, links: ['frontal', 'parietal'] },
-  { id: 'decision', name: 'Decision making', x: 9, y: 50, px: 50, py: 9, links: ['frontal'] },
-  { id: 'language', name: 'Language', x: 12, y: 80, px: 80, py: 12, links: ['frontal', 'temporal'] },
-  { id: 'perception', name: 'Perception', x: 88, y: 20, px: 20, py: 88, links: ['occipital', 'parietal', 'temporal'] },
-  { id: 'memory', name: 'Memory', x: 91, y: 50, px: 50, py: 91, links: ['temporal'] },
-  { id: 'emotion', name: 'Emotion', x: 88, y: 80, px: 80, py: 88, links: ['temporal', 'frontal'] },
+  { id: 'attention', name: 'Attention', x: 10, y: 32, px: 20, py: 12, links: ['frontal', 'parietal'] },
+  { id: 'decision', name: 'Decision making', x: 7, y: 56, px: 50, py: 9, links: ['frontal'] },
+  { id: 'language', name: 'Language', x: 11, y: 80, px: 80, py: 12, links: ['frontal', 'temporal'] },
+  { id: 'perception', name: 'Perception', x: 90, y: 32, px: 20, py: 88, links: ['occipital', 'parietal', 'temporal'] },
+  { id: 'memory', name: 'Memory', x: 93, y: 56, px: 50, py: 91, links: ['temporal'] },
+  { id: 'emotion', name: 'Emotion', x: 89, y: 80, px: 80, py: 88, links: ['temporal', 'frontal'] },
 ];
 
 // Inner parts grouped into categories for the side panel (draft grouping)
@@ -31,15 +32,10 @@ const views = [
 ---
 
 <PrototypeLayout title="Prototype B: Brain map" current="brain">
-  <div class="intro">
+  <div class="intro overlay">
     <span class="chip">Prototype B</span>
     <h1>Explore the brain and the mind</h1>
-    <p>Brain regions lead to neuroscience topics. Cognitive science topics float around the brain. Use "Look inside" to see inner parts.</p>
     <p class="note">Topic names, links and categories are drafts for testing the layout.</p>
-    <ul class="legend">
-      <li><i class="dot neuro"></i>Neuroscience (brain regions)</li>
-      <li><i class="dot cog"></i>Cognitive science</li>
-    </ul>
   </div>
 
   <div class="map" id="map">
@@ -60,21 +56,27 @@ const views = [
                     data-id={prefix + l.id}
                     data-fx={l.lx / data.width}
                     data-fy={l.ly / data.height}
+                    data-c1={l.c1}
+                    data-c2={l.c2}
                     style={`--ox: ${(l.lx / data.width) * 100}%; --oy: ${(l.ly / data.height) * 100}%`}
                   >
-                    <svg viewBox={`0 0 ${data.width} ${data.height}`} aria-hidden="true" set:html={l.svg} />
+                    {Array.from({ length: SIDE_LAYERS }, (_, i) => (
+                      <svg class="side" style={`--i: ${i + 1}`} viewBox={`0 0 ${data.width} ${data.height}`} aria-hidden="true">
+                        <path d={l.outline} fill={l.side} mask={`url(#${l.mask})`} />
+                      </svg>
+                    ))}
+                    <svg class="art" viewBox={`0 0 ${data.width} ${data.height}`} aria-hidden="true" set:html={l.svg} />
                     <span class="region-label">{l.name}</span>
                   </a>
                 ) : (
                   <div class="layer">
-                    <svg viewBox={`0 0 ${data.width} ${data.height}`} aria-hidden="true" set:html={l.svg} />
+                    <svg class="art" viewBox={`0 0 ${data.width} ${data.height}`} aria-hidden="true" set:html={l.svg} />
                   </div>
                 ),
               )}
             </div>
           ))}
         </div>
-        <button class="view-toggle" type="button" aria-pressed="false">Look inside</button>
       </div>
 
       {cog.map((c) => (
@@ -82,6 +84,7 @@ const views = [
           class="orb cog"
           href={href(c.name)}
           data-id={c.id}
+          data-links={c.links.join(' ')}
           data-x={c.x}
           data-y={c.y}
           data-px={c.px}
@@ -92,6 +95,8 @@ const views = [
         </a>
       ))}
     </div>
+
+    <button class="view-toggle" type="button" aria-pressed="false">Look inside</button>
 
     <nav class="parts" aria-label="Inner brain parts" inert>
       {groups.map((g) => (
@@ -105,45 +110,51 @@ const views = [
         </section>
       ))}
     </nav>
-  </div>
 
-  <p class="credit">
-    Brain illustrations adapted from <a href="https://smart.servier.com">Servier Medical Art</a>,
-    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
-  </p>
+    <p class="credit">
+      Brain illustrations adapted from <a href="https://smart.servier.com">Servier Medical Art</a>,
+      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+    </p>
+  </div>
 </PrototypeLayout>
 
 <style>
+  /* The map fills the screen, the intro sits on top of it */
+  .map { min-height: calc(100dvh - 4.5rem); }
+  .intro.overlay { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; }
+  .intro.overlay h1 { font-size: clamp(1.4rem, 2.4vw, 2rem); }
+  @media (max-width: 700px) {
+    .intro.overlay { position: static; }
+  }
+
   .brain-wrap {
     position: absolute;
     inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.6rem;
+    display: grid;
+    place-items: center;
     transform-style: preserve-3d;
     pointer-events: none;
   }
   .brain {
     position: relative;
     display: grid;
-    width: min(var(--mw) * 52, var(--mh) * 82);
+    width: min(var(--mw) * 60, var(--mh) * 100);
     transform-style: preserve-3d;
   }
-  .map.portrait .brain { width: min(var(--mw) * 90, var(--mh) * 47); }
+  .map.portrait .brain { width: min(var(--mw) * 94, var(--mh) * 62); }
 
   /* Both views sit in the same spot, one is shown at a time */
   .view {
     grid-area: 1 / 1;
     align-self: center;
+    justify-self: center;
     position: relative;
     width: 100%;
     aspect-ratio: var(--ar);
     transform-style: preserve-3d;
     transition: opacity 0.6s, transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  .view-inside { opacity: 0; transform: rotateY(35deg) scale(0.9); }
+  .view-inside { width: 78%; opacity: 0; transform: rotateY(35deg) scale(0.9); }
   .map.is-inside .view-outside { opacity: 0; transform: rotateY(-35deg) scale(0.9); }
   .map.is-inside .view-inside { opacity: 1; transform: none; }
 
@@ -154,27 +165,37 @@ const views = [
     pointer-events: none;
     transform-style: preserve-3d;
   }
-  .layer svg, .region svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .art, .side { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .art { transition: filter 0.4s, opacity 0.3s; }
+  .art :global(.shape) { pointer-events: visiblePainted; cursor: pointer; }
+
+  /* Thickness: copies of the outline stacked behind the part, each a bit darker */
+  .side {
+    pointer-events: none;
+    transform: translateZ(calc(var(--i) * -3px));
+    filter: brightness(calc(1 - var(--i) * 0.04));
+    transition: opacity 0.3s;
+  }
+
   .region {
     color: var(--ink);
     text-decoration: none;
     transform-origin: var(--ox) var(--oy);
     transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(var(--lift, 0px)) scale(var(--scale, 1));
-    transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .region:focus-visible { outline: none; }
-  .region svg { transition: filter 0.4s, opacity 0.3s; }
-  .region :global(.shape) { pointer-events: visiblePainted; cursor: pointer; }
 
   .region-label {
     position: absolute;
     left: var(--ox);
     top: var(--oy);
     translate: -50% -50%;
+    transform: translateZ(2px);
     padding: 0.2em 0.6em;
     border-radius: 999px;
-    background: rgb(255 255 255 / 0.8);
-    font-size: clamp(10px, calc(var(--u) * 1.5), 14px);
+    background: rgb(255 255 255 / 0.85);
+    font-size: clamp(11px, calc(var(--u) * 1.6), 15px);
     font-weight: 600;
     white-space: nowrap;
     pointer-events: none;
@@ -186,31 +207,36 @@ const views = [
   .view-inside .region:focus-visible .region-label { opacity: 1; }
 
   /* Hover: the part comes out of the brain */
-  .region:hover, .region:focus-visible, .region.active { --lift: 50px; --scale: 1.04; }
-  .region:hover svg, .region:focus-visible svg, .region.active svg { filter: drop-shadow(0 24px 22px rgb(70 60 140 / 0.35)); }
-  .region.linked { --lift: 25px; }
+  .region:hover, .region:focus-visible, .region.active { --lift: 70px; --scale: 1.05; }
+  .region:hover .art, .region:focus-visible .art, .region.active .art { filter: drop-shadow(0 30px 26px rgb(70 60 140 / 0.35)); }
+  .region.linked { --lift: 30px; }
   .region:focus-visible :global(.shape) { stroke: var(--ink); stroke-width: 3; }
-  .map.has-active .region:not(.active, .linked) svg { opacity: 0.55; }
+  .map.has-active .region:not(.active, .linked) .art { opacity: 0.55; }
+  .map.has-active .region:not(.active, .linked) .side { opacity: 0.3; }
 
-  /* Toggle button under the brain */
+  /* Toggle button at the bottom of the map */
   .view-toggle {
-    pointer-events: auto;
+    position: absolute;
+    left: 50%;
+    bottom: 1.2rem;
+    translate: -50% 0;
+    z-index: 2;
     font: inherit;
-    font-size: 0.9rem;
+    font-size: 0.95rem;
     font-weight: 600;
     color: var(--ink);
-    padding: 0.55rem 1.1rem;
+    padding: 0.6rem 1.2rem;
     border: 0;
     border-radius: 999px;
     background: #fff;
     box-shadow: 0 8px 24px -10px rgb(60 50 120 / 0.45);
     cursor: pointer;
-    transform: translateZ(30px);
     transition: box-shadow 0.3s, transform 0.3s;
   }
-  .view-toggle:hover { box-shadow: 0 14px 30px -10px rgb(60 50 120 / 0.55); transform: translateZ(30px) translateY(-2px); }
+  .view-toggle:hover { box-shadow: 0 14px 30px -10px rgb(60 50 120 / 0.55); transform: translateY(-2px); }
 
   /* Inside view: cognitive science bubbles step back, the parts panel comes in */
+  .orb.cog { --c1: #ffffff; --c2: #dcdae8; --glow: rgb(90 80 150 / 0.35); }
   .orb, .links { transition: opacity 0.5s; }
   .map.is-inside .orb, .map.is-inside .links { opacity: 0; pointer-events: none; }
 
@@ -218,6 +244,7 @@ const views = [
     position: absolute;
     right: var(--gutter);
     top: 50%;
+    z-index: 2;
     width: min(16rem, var(--mw) * 28);
     padding: 1rem 1.1rem;
     border-radius: 1.2rem;
@@ -252,7 +279,7 @@ const views = [
 
   .map.portrait .parts {
     top: auto;
-    bottom: 0.5rem;
+    bottom: 4rem;
     left: var(--gutter);
     right: var(--gutter);
     width: auto;
@@ -267,8 +294,9 @@ const views = [
   .map.portrait .parts ul { display: flex; flex-wrap: wrap; }
   .map.portrait .parts a { font-size: 0.8rem; padding: 0.25rem 0.5rem; }
 
-  .credit { margin: 0; padding: 0.4rem var(--gutter) 0.8rem; font-size: 0.75rem; color: var(--muted); }
+  .credit { position: absolute; left: var(--gutter); bottom: 0.6rem; z-index: 2; margin: 0; font-size: 0.72rem; color: var(--muted); }
   .credit a { color: inherit; }
+  .map.portrait .credit { display: none; }
 
   @media (prefers-reduced-motion: reduce) {
     .view, .region, .parts { transition: none; }
@@ -307,10 +335,30 @@ const views = [
   };
 
   animate(map, orbs, lines, regionPoints);
-  tiltScene(map, map.querySelector('.scene'));
+  tiltScene(map, map.querySelector('.scene'), 12, 18);
   orbs.forEach((orb) => tiltOnHover(orb));
-  [...outsideRegions, ...insideRegions].forEach((region) => tiltOnHover(region, brain, 10));
-  linkHighlight(map, new Map([...orbs, ...outsideRegions].map((el) => [el.dataset.id, el])), lines);
+  [...outsideRegions, ...insideRegions].forEach((region) => tiltOnHover(region, brain, 22));
+
+  // Bubbles take the colour of the brain part they are linked to:
+  // hovering a part tints its bubbles, hovering a bubble blends the colours of its parts.
+  const colours = Object.fromEntries(outsideRegions.map((r) => [r.dataset.id, [r.dataset.c1, r.dataset.c2]]));
+  const orbById = new Map(orbs.map((orb) => [orb.dataset.id, orb]));
+  const tint = (orb, regionIds) => {
+    const c = regionIds.map((id) => colours[id]);
+    orb.style.setProperty(
+      '--tint',
+      c.length === 1 ? `radial-gradient(circle at 35% 30%, ${c[0][0]}, ${c[0][1]})` : `linear-gradient(135deg, ${c.map((x) => x[1]).join(', ')})`,
+    );
+    orb.classList.add('tinted');
+  };
+  const onHighlight = (id) => {
+    orbs.forEach((orb) => orb.classList.remove('tinted'));
+    if (!id) return;
+    const orb = orbById.get(id);
+    if (orb) tint(orb, orb.dataset.links.split(' '));
+    else orbs.filter((o) => o.dataset.links.split(' ').includes(id)).forEach((o) => tint(o, [id]));
+  };
+  linkHighlight(map, new Map([...orbs, ...outsideRegions].map((el) => [el.dataset.id, el])), lines, onHighlight);
 
   // Inside view: hovering a part in the panel highlights it in the brain, and the other way round
   const insideNodes = new Map(insideRegions.map((r) => [r.dataset.id, r]));
