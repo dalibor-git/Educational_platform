@@ -1,5 +1,7 @@
 ---
 // Shared shell for the map prototypes (temporary, replaced in step 5).
+// Self-hosted font: no requests to Google, works offline
+import '@fontsource-variable/plus-jakarta-sans';
 interface Props {
   title: string;
 }
@@ -24,7 +26,7 @@ const { title } = Astro.props;
 </html>
 
 <style is:global>
-  /* Temporary pastel colours, the real palette comes in step 4 */
+  /* Palette "Soft lab": accents match the brain lobe colours (revisit once the library pages exist) */
   :root {
     --bg: #f6f5fb;
     --ink: #26263a;
@@ -45,7 +47,7 @@ const { title } = Astro.props;
     flex-direction: column;
     background: var(--bg);
     color: var(--ink);
-    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     overflow-x: hidden;
   }
 
