@@ -1,9 +1,14 @@
 ---
-// Library page of one topic: short intro and its subtopics. All texts are placeholders.
+// Library page of one topic: short intro and its subtopics.
+// Texts come from src/content/topics/<slug>.md and the subtopic files.
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Breadcrumbs from '../../components/Breadcrumbs.astro';
 import { topics, kindLabel, related } from '../../data/topics.js';
+import NewsCard from '../../components/NewsCard.astro';
+import ResearchList from '../../components/ResearchList.astro';
 import { accentStyle } from '../../scripts/accent.js';
+import { newsForTopic } from '../../data/news.js';
+import { researchFor } from '../../data/research.js';
 
 export function getStaticPaths() {
   return topics.map((topic) => ({ params: { topic: topic.slug }, props: { topic } }));
@@ -11,18 +16,20 @@ export function getStaticPaths() {
 
 const { topic } = Astro.props;
 const links = related(topic);
+const posts = newsForTopic(topic).slice(0, 3);
+const papers = await researchFor(topic);
 ---
 
 <BaseLayout title={topic.name}>
   <article class="page" style={accentStyle(topic)}>
-    <Breadcrumbs items={[{ name: 'Map', href: '/' }, { name: topic.name }]} />
+    <Breadcrumbs items={[{ name: 'Library', href: '/library' }, { name: topic.name }]} />
 
     <header class="topic-head">
       <span class="deco" aria-hidden="true"></span>
       <div>
         <span class="chip">{kindLabel[topic.kind]}</span>
         <h1>{topic.name}</h1>
-        <p class="lead">[Placeholder: short introduction to {topic.name.toLowerCase()}.]</p>
+        <p class="lead">{topic.description}</p>
       </div>
     </header>
 
@@ -33,7 +40,7 @@ const links = related(topic);
           <li>
             <a class="card" href={`/topics/${topic.slug}/${s.slug}`}>
               <strong>{s.name}</strong>
-              <span>[Placeholder: one-line summary.]</span>
+              <span>{s.summary}</span>
             </a>
           </li>
         ))}
@@ -48,6 +55,22 @@ const links = related(topic);
             <li><a class="tag" href={`/topics/${t.slug}`} style={accentStyle(t)}>{t.name}</a></li>
           ))}
         </ul>
+      </section>
+    )}
+
+    {posts.length > 0 && (
+      <section>
+        <h2>In the news</h2>
+        <ul class="cards">
+          {posts.map((post) => <li><NewsCard post={post} /></li>)}
+        </ul>
+      </section>
+    )}
+
+    {topic.research && (
+      <section>
+        <h2>Latest research</h2>
+        <ResearchList papers={papers} />
       </section>
     )}
   </article>

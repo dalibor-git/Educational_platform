@@ -10,7 +10,8 @@ const href = (name: string) => `/topics/${topicBySlug(slugify(name)).slug}`;
 const SIDE_LAYERS = 8; // stacked copies behind each part that give it thickness
 
 // Where the cognitive science bubbles sit around the brain (in % of the map).
-// x, y: wide screens, px, py: portrait screens. Names and links come from topics.js.
+// x, y: wide screens, px, py: portrait screens. Names and links come from src/content/topics/.
+// A new cognitive topic needs a place here too (the build stops and says so).
 const places = {
   attention: { x: 10, y: 32, px: 20, py: 12 },
   'decision-making': { x: 7, y: 56, px: 50, py: 9 },
@@ -19,7 +20,10 @@ const places = {
   memory: { x: 93, y: 56, px: 50, py: 91 },
   emotion: { x: 89, y: 80, px: 80, py: 88 },
 };
-const cog = topics.filter((t) => t.kind === 'cognitive').map((t) => ({ ...t, ...places[t.slug] }));
+const cog = topics.filter((t) => t.kind === 'cognitive').map((t) => {
+  if (!places[t.slug]) throw new Error(`Cognitive topic "${t.slug}" has no place on the map: add it to places in src/pages/index.astro`);
+  return { ...t, ...places[t.slug] };
+});
 
 // Inner parts grouped into categories for the side panel (draft grouping)
 const innerParts = inside.layers.filter((l) => l.clickable);
@@ -432,7 +436,8 @@ const views = [
   }
 
   // Toggle between outside and inside view. The last view is remembered for this
-  // browser tab, so coming back to the map (breadcrumb, logo, back button) shows the same view.
+  // browser tab, so coming back to the map (breadcrumb, back button) shows the same view.
+  // Clicking the platform name clears it and starts fresh (see BaseLayout).
   const VIEW_KEY = 'brain-view';
   function setView(showInside) {
     map.classList.toggle('is-inside', showInside);

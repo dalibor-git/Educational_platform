@@ -1,0 +1,127 @@
+# yaml-language-server: $schema=https://unpkg.com/@sveltia/cms/schema/sveltia-cms.json
+# Admin page settings (Sveltia CMS). The fields here must match src/content.config.ts.
+
+backend:
+  name: github
+  repo: dalibor-git/Educational_platform
+  branch: main
+
+# Images added in the admin are saved to public/media and used as /media/<file>
+media_folder: public/media
+public_folder: /media
+
+collections:
+  - name: topics
+    label: Topics
+    label_singular: Topic
+    folder: src/content/topics
+    extension: md
+    format: frontmatter
+    identifier_field: name
+    slug: '{{name}}'
+    summary: '{{name}} ({{kind}})'
+    sortable_fields: [order, name]
+    fields:
+      - { name: name, label: Name, widget: string, hint: 'For a brain part, must match its name on the map exactly.' }
+      - name: kind
+        label: Kind
+        widget: select
+        options:
+          - { label: Brain part, value: brain }
+          - { label: Cognitive science, value: cognitive }
+      - { name: order, label: Order, widget: number, value_type: int, default: 100, hint: 'Smaller numbers come first.' }
+      - { name: description, label: Short introduction, widget: text }
+      - name: links
+        label: Linked brain parts
+        hint: 'Cognitive topics only: the brain parts this topic is connected to on the map.'
+        widget: relation
+        collection: topics
+        multiple: true
+        required: false
+        value_field: '{{slug}}'
+        display_fields: [name]
+        search_fields: [name]
+      - name: research
+        label: Latest research search
+        widget: string
+        required: false
+        hint: 'Europe PMC search for the automatic "Latest research" list. Example: TITLE:"working memory" OR TITLE:"short-term memory". Leave empty to hide the list. Changes show after the next build.'
+
+  - name: news
+    label: News
+    label_singular: News post
+    folder: src/content/news
+    extension: md
+    format: frontmatter
+    create: true
+    identifier_field: title
+    # File name: date + title, e.g. 2026-12-10-new-study-on-sleep.md
+    slug: '{{year}}-{{month}}-{{day}}-{{slug}}'
+    summary: '{{date}} · {{title}}'
+    sortable_fields: [date, title]
+    fields:
+      - { name: title, label: Title, widget: string }
+      - { name: date, label: Date, widget: datetime, time_format: false, format: 'YYYY-MM-DD' }
+      - { name: summary, label: Summary, widget: text, hint: 'One or two sentences, shown on the News page.' }
+      - { name: doi, label: Paper DOI, widget: string, required: false, hint: 'For example 10.1038/s41586-024-07000-0. Title, authors and journal are filled in automatically on the site.' }
+      - { name: sourceName, label: Other source name, widget: string, required: false, hint: 'E.g. the news site or magazine.' }
+      - { name: sourceUrl, label: Other source link, widget: string, required: false }
+      - name: topics
+        label: Related topics
+        widget: relation
+        collection: topics
+        multiple: true
+        required: false
+        value_field: '{{slug}}'
+        display_fields: [name]
+        search_fields: [name]
+      - { name: image, label: Image, widget: image, required: false }
+      - { name: imageAlt, label: Image description, widget: string, required: false, hint: 'Describe the image for people who cannot see it.' }
+      - { name: draft, label: Draft (hidden from the site), widget: boolean, default: false, required: false }
+      - { name: body, label: Your write-up, widget: markdown }
+
+  - name: subtopics
+    label: Articles
+    label_singular: Article
+    folder: src/content/subtopics
+    # Files are stored as src/content/subtopics/<topic>/<article>.md
+    path: '{{topic}}/{{slug}}'
+    nested:
+      depth: 2
+      subfolders: false
+    extension: md
+    format: frontmatter
+    identifier_field: title
+    summary: '{{title}} · {{topic}}'
+    sortable_fields: [topic, order, title]
+    fields:
+      - { name: title, label: Title, widget: string }
+      - name: topic
+        label: Topic
+        widget: relation
+        collection: topics
+        value_field: '{{slug}}'
+        display_fields: [name]
+        search_fields: [name]
+        hint: 'Changing this moves the article to another topic.'
+      - { name: order, label: Order, widget: number, value_type: int, default: 100, hint: 'Position within the topic. Smaller numbers come first.' }
+      - { name: summary, label: Summary, widget: string, hint: 'One line, shown on the topic page and under the title.' }
+      - name: keyTerms
+        label: Key terms
+        label_singular: Key term
+        widget: list
+        required: false
+        summary: '{{term}}'
+        fields:
+          - { name: term, label: Term, widget: string }
+          - { name: definition, label: Definition, widget: text }
+      - name: related
+        label: Related topics
+        widget: relation
+        collection: topics
+        multiple: true
+        required: false
+        value_field: '{{slug}}'
+        display_fields: [name]
+        search_fields: [name]
+      - { name: body, label: Article, widget: markdown, hint: 'Use a heading (##) for each section.' }

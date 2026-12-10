@@ -1,0 +1,64 @@
+---
+// News: your own picks (src/content/news/) and, below, the automatic "Latest research" list.
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import NewsCard from '../../components/NewsCard.astro';
+import ResearchList from '../../components/ResearchList.astro';
+import { news } from '../../data/news.js';
+import { latestResearch } from '../../data/research.js';
+
+// Topics that have at least one post, for the filter buttons
+const postTopics = [...new Map(news.flatMap((p) => p.topics).map((t) => [t.slug, t])).values()];
+const papers = await latestResearch(12);
+---
+
+<BaseLayout title="News">
+  <div class="page">
+    <h1>News</h1>
+    <p class="lead">Interesting findings from neuroscience and cognitive science.</p>
+
+    <section>
+      <h2>Our picks</h2>
+      {postTopics.length > 1 && (
+        <div class="filter" role="group" aria-label="Filter by topic">
+          <button type="button" data-topic="" aria-pressed="true">All</button>
+          {postTopics.map((t) => <button type="button" data-topic={t.slug} aria-pressed="false">{t.name}</button>)}
+        </div>
+      )}
+      {news.length === 0 ? (
+        <p class="none">No posts yet.</p>
+      ) : (
+        <ul class="grid">
+          {news.map((post) => (
+            <li data-topics={post.topics.map((t) => t.slug).join(' ')}><NewsCard post={post} /></li>
+          ))}
+        </ul>
+      )}
+    </section>
+
+    <section>
+      <h2>Latest research</h2>
+      <ResearchList papers={papers} showTopics />
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
+  .filter { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; }
+  .filter button { padding: 0.35rem 0.85rem; border: 1px solid rgb(38 38 58 / 0.12); border-radius: 999px; background: rgb(255 255 255 / 0.8); color: var(--ink); font: inherit; font-size: 0.85rem; cursor: pointer; }
+  .filter button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .none { color: var(--muted); }
+</style>
+
+<script>
+  // Topic filter for the posts
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('.filter button')];
+  const items = [...document.querySelectorAll<HTMLElement>('.grid > li')];
+  buttons.forEach((b) =>
+    b.addEventListener('click', () => {
+      const topic = b.dataset.topic!;
+      buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      items.forEach((li) => (li.hidden = topic !== '' && !li.dataset.topics!.split(' ').includes(topic)));
+    }),
+  );
+</script>

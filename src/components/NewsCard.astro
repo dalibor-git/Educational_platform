@@ -1,0 +1,37 @@
+---
+// One news post in a list (News page, topic pages)
+import { formatDate } from '../data/news.js';
+import { accentStyle } from '../scripts/accent.js';
+
+interface Props {
+  post: (typeof import('../data/news.js').news)[number];
+}
+const { post } = Astro.props;
+---
+
+<article class="news-card">
+  {post.image && <img src={post.image} alt={post.imageAlt} loading="lazy" />}
+  <div class="text">
+    <time datetime={post.date.toISOString()}>{formatDate(post.date)}</time>
+    <h3><a href={`/news/${post.slug}`}>{post.title}</a></h3>
+    <p>{post.summary}</p>
+    {post.topics.length > 0 && (
+      <ul class="ntopics">
+        {post.topics.map((t) => <li><a href={`/topics/${t.slug}`} style={accentStyle(t)}>{t.name}</a></li>)}
+      </ul>
+    )}
+  </div>
+</article>
+
+<style>
+  .news-card { display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: 1.2rem; background: rgb(255 255 255 / 0.8); box-shadow: 0 14px 30px -22px rgb(60 50 120 / 0.6); }
+  img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+  .text { padding: 1.1rem 1.2rem 1.2rem; }
+  time { font-size: 0.8rem; color: var(--muted); }
+  h3 { margin: 0.3rem 0 0.4rem; font-size: 1.1rem; line-height: 1.3; }
+  h3 a { color: var(--ink); text-decoration: none; }
+  h3 a:hover { text-decoration: underline; }
+  p { margin: 0; color: var(--muted); font-size: 0.92rem; line-height: 1.5; }
+  .ntopics { list-style: none; margin: 0.8rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .ntopics a { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; background: var(--accent-bg); color: var(--ink); font-size: 0.8rem; font-weight: 600; text-decoration: none; }
+</style>

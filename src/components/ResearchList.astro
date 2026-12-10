@@ -1,0 +1,63 @@
+---
+// List of recent papers from Europe PMC (see src/data/research.js).
+// Abstracts appear only for papers with an open licence, word for word, with the licence named.
+import { formatDate } from '../data/news.js';
+import { accentStyle } from '../scripts/accent.js';
+
+interface Props {
+  papers: Awaited<ReturnType<typeof import('../data/research.js').researchFor>>;
+  showTopics?: boolean;
+}
+const { papers, showTopics = false } = Astro.props;
+---
+
+{papers.length === 0 ? (
+  <p class="none">No recent papers found right now.</p>
+) : (
+  <ul class="papers">
+    {papers.map((p) => (
+      <li class="paper">
+        <a class="title" href={p.url} rel="noopener" target="_blank">{p.title}</a>
+        <p class="meta">
+          {p.preprint && <span class="badge" title="Preprints have not been peer reviewed yet">Preprint, not peer reviewed</span>}
+          {[p.journal, p.date && formatDate(p.date)].filter(Boolean).join(' · ')}
+        </p>
+        {p.authors && <p class="authors">{p.authors}</p>}
+        {showTopics && p.topics?.length > 0 && (
+          <ul class="ptopics">
+            {p.topics.map((t) => <li><a href={`/topics/${t.slug}`} style={accentStyle(t)}>{t.name}</a></li>)}
+          </ul>
+        )}
+        {p.abstract && (
+          <details>
+            <summary>Abstract <span class="licence">({p.licence.toUpperCase()})</span></summary>
+            <div class="abstract">{p.abstract.split('\n').map((line) => <p>{line}</p>)}</div>
+          </details>
+        )}
+      </li>
+    ))}
+  </ul>
+)}
+<p class="credit">
+  Newest papers found automatically in <a href="https://europepmc.org" rel="noopener" target="_blank">Europe PMC</a>, not chosen or checked by us.
+  Abstracts are shown only for openly licensed papers.
+</p>
+
+<style>
+  .papers { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.8rem; }
+  .paper { padding: 1rem 1.2rem; border-radius: 1rem; background: rgb(255 255 255 / 0.7); }
+  .title { color: var(--ink); font-weight: 600; line-height: 1.35; text-decoration: none; }
+  .title:hover { text-decoration: underline; }
+  .meta, .authors { margin: 0.35rem 0 0; font-size: 0.85rem; color: var(--muted); }
+  .authors { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { display: inline-block; margin-right: 0.5rem; padding: 0.05rem 0.5rem; border-radius: 999px; background: #fff1c9; color: #6b4e00; font-weight: 600; font-size: 0.75rem; }
+  .ptopics { list-style: none; margin: 0.6rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .ptopics a { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; background: var(--accent-bg); color: var(--ink); font-size: 0.8rem; font-weight: 600; text-decoration: none; }
+  details { margin-top: 0.6rem; }
+  summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+  .licence { font-weight: 400; }
+  .abstract p { margin: 0.5rem 0 0; font-size: 0.9rem; line-height: 1.55; }
+  .none { color: var(--muted); }
+  .credit { margin: 0.8rem 0 0; font-size: 0.8rem; color: var(--muted); }
+  .credit a { color: inherit; }
+</style>

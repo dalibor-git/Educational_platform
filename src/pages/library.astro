@@ -1,0 +1,120 @@
+---
+// Library: every topic with its articles, grouped by field, with a search box.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { topics } from '../data/topics.js';
+import { accentStyle } from '../scripts/accent.js';
+
+const groups = [
+  { kind: 'brain', title: 'Brain parts' },
+  { kind: 'cognitive', title: 'Cognitive science' },
+].map((g) => ({ ...g, topics: topics.filter((t) => t.kind === g.kind) }));
+
+// Text the search box looks through for each topic
+const searchText = (t) =>
+  [t.name, t.description, ...t.subtopics.flatMap((s) => [s.name, s.summary])].join(' ').toLowerCase();
+---
+
+<BaseLayout title="Library">
+  <div class="page">
+    <header class="lib-head">
+      <h1>Library</h1>
+      <p class="lead">All topics and their articles.</p>
+      <label class="search">
+        <span class="visually-hidden">Search topics and articles</span>
+        <input id="lib-search" type="search" placeholder="Search topics and articles…" autocomplete="off" />
+      </label>
+    </header>
+
+    {groups.map((g) => (
+      <section class="group" data-group>
+        <h2>{g.title} <span class="count">{g.topics.length}</span></h2>
+        <ul class="topics">
+          {g.topics.map((t) => (
+            <li class="topic" data-search={searchText(t)} style={accentStyle(t)}>
+              <a class="topic-link" href={`/topics/${t.slug}`}>
+                <span class="dot" aria-hidden="true"></span>
+                <span>
+                  <strong>{t.name}</strong>
+                  <span class="desc">{t.description}</span>
+                </span>
+              </a>
+              <ul class="subs" aria-label={`Articles in ${t.name}`}>
+                {t.subtopics.map((s) => (
+                  <li data-search={`${s.name} ${s.summary}`.toLowerCase()}>
+                    <a href={`/topics/${t.slug}/${s.slug}`}>{s.name}</a>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+
+    <p class="empty" id="lib-empty" hidden>Nothing matches your search.</p>
+  </div>
+</BaseLayout>
+
+<style>
+  .lib-head { margin-bottom: 2rem; }
+  .search { display: block; margin-top: 1.2rem; max-width: 30rem; }
+  .search input {
+    width: 100%;
+    padding: 0.75rem 1.1rem;
+    border: 1px solid rgb(38 38 58 / 0.12);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.85);
+    font: inherit;
+    color: var(--ink);
+  }
+  .search input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .count { font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-left: 0.3rem; }
+  .topics { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
+  .topic {
+    padding: 1.1rem 1.2rem 1.2rem;
+    border-radius: 1.2rem;
+    background: rgb(255 255 255 / 0.75);
+    border-top: 4px solid var(--accent);
+    box-shadow: 0 14px 30px -22px rgb(60 50 120 / 0.6);
+  }
+  .topic-link { display: flex; gap: 0.8rem; align-items: flex-start; color: var(--ink); text-decoration: none; }
+  .topic-link:hover strong { text-decoration: underline; }
+  .topic-link strong { display: block; font-size: 1.1rem; }
+  .dot { flex: none; width: 2.2rem; aspect-ratio: 1; border-radius: 50%; background: var(--accent-bg); box-shadow: inset -4px -6px 10px rgb(43 37 80 / 0.15), inset 3px 4px 8px rgb(255 255 255 / 0.6); }
+  .desc { display: block; margin-top: 0.2rem; color: var(--muted); font-size: 0.9rem; line-height: 1.4; }
+  .subs { list-style: none; margin: 0.9rem 0 0; padding: 0.8rem 0 0; border-top: 1px solid rgb(38 38 58 / 0.08); display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .subs a { display: inline-block; padding: 0.25rem 0.7rem; border-radius: 999px; background: rgb(255 255 255 / 0.9); border: 1px solid rgb(38 38 58 / 0.1); color: var(--ink); font-size: 0.85rem; text-decoration: none; }
+  .subs a:hover { border-color: var(--accent); }
+  .subs li.hit a { background: var(--accent-bg); border-color: transparent; font-weight: 600; }
+  .empty { color: var(--muted); }
+</style>
+
+<script>
+  // Filters the topic cards as you type. A topic stays if its name, intro or any article matches;
+  // matching articles are highlighted.
+  const input = document.getElementById('lib-search') as HTMLInputElement;
+  const empty = document.getElementById('lib-empty')!;
+  const groups = [...document.querySelectorAll<HTMLElement>('[data-group]')];
+
+  input.addEventListener('input', () => {
+    const words = input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const matches = (text: string) => words.every((w) => text.includes(w));
+    let shown = 0;
+    for (const group of groups) {
+      let inGroup = 0;
+      for (const topic of group.querySelectorAll<HTMLElement>('.topic')) {
+        const hit = matches(topic.dataset.search!);
+        topic.hidden = !hit;
+        if (hit) inGroup++;
+        topic.querySelectorAll<HTMLElement>('.subs li').forEach((li) =>
+          li.classList.toggle('hit', words.length > 0 && matches(li.dataset.search!)),
+        );
+      }
+      group.hidden = inGroup === 0;
+      shown += inGroup;
+    }
+    empty.hidden = shown > 0;
+  });
+</script>

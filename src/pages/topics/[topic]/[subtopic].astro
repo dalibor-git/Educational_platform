@@ -1,8 +1,9 @@
 ---
-// Article page of one subtopic. All texts are placeholders until real content is written.
+// Article page of one subtopic. The text is the Markdown file src/content/subtopics/<topic>/<slug>.md.
+import { render } from 'astro:content';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import Breadcrumbs from '../../../components/Breadcrumbs.astro';
-import { topics } from '../../../data/topics.js';
+import { topics, topicBySlug } from '../../../data/topics.js';
 import { accentStyle } from '../../../scripts/accent.js';
 
 export function getStaticPaths() {
@@ -15,24 +16,43 @@ export function getStaticPaths() {
 }
 
 const { topic, subtopic, prev, next } = Astro.props;
-const sections = ['Introduction', 'Key ideas', 'How it is studied', 'Further reading'];
+const { Content } = await render(subtopic.entry);
+const relatedTopics = subtopic.related.map(topicBySlug);
 ---
 
 <BaseLayout title={`${subtopic.name}, ${topic.name}`}>
   <article class="page article" style={accentStyle(topic)}>
-    <Breadcrumbs items={[{ name: 'Map', href: '/' }, { name: topic.name, href: `/topics/${topic.slug}` }, { name: subtopic.name }]} />
+    <Breadcrumbs items={[{ name: 'Library', href: '/library' }, { name: topic.name, href: `/topics/${topic.slug}` }, { name: subtopic.name }]} />
 
     <header>
       <span class="chip">{topic.name}</span>
       <h1>{subtopic.name}</h1>
+      <p class="lead">{subtopic.summary}</p>
     </header>
 
-    {sections.map((title) => (
-      <section>
-        <h2>{title}</h2>
-        <p class="placeholder">[Placeholder: {title.toLowerCase()} for {subtopic.name.toLowerCase()}.]</p>
+    <div class="body">
+      <Content />
+    </div>
+
+    {subtopic.keyTerms.length > 0 && (
+      <section class="terms">
+        <h2>Key terms</h2>
+        <dl>
+          {subtopic.keyTerms.map(({ term, definition }) => (
+            <div><dt>{term}</dt><dd>{definition}</dd></div>
+          ))}
+        </dl>
       </section>
-    ))}
+    )}
+
+    {relatedTopics.length > 0 && (
+      <section>
+        <h2>Related topics</h2>
+        <ul class="related">
+          {relatedTopics.map((t) => <li><a href={`/topics/${t.slug}`} style={accentStyle(t)}>{t.name}</a></li>)}
+        </ul>
+      </section>
+    )}
 
     <nav class="pager" aria-label="Other subtopics">
       {prev ? <a href={`/topics/${topic.slug}/${prev.slug}`}>← {prev.name}</a> : <span></span>}
@@ -44,8 +64,19 @@ const sections = ['Introduction', 'Key ideas', 'How it is studied', 'Further rea
 <style>
   .article { max-width: 46rem; }
   .article header { margin-bottom: 2rem; padding-left: 1rem; border-left: 5px solid var(--accent); }
-  .article section + section { margin-top: 1.8rem; }
-  .placeholder { color: var(--muted); line-height: 1.6; }
+  .lead { margin-top: 0.4rem; }
+  /* Article text from Markdown: Astro renders it as plain HTML, so style it with :global */
+  .body :global(h2) { margin: 1.8rem 0 0.6rem; }
+  .body :global(h3) { margin: 1.4rem 0 0.4rem; font-size: 1.05rem; }
+  .body :global(p), .body :global(li) { line-height: 1.6; }
+  .body :global(a) { color: var(--ink); }
+  .body :global(img) { max-width: 100%; height: auto; border-radius: 0.8rem; }
+  .terms, .article section:has(.related) { margin-top: 2.5rem; }
+  .terms dl { margin: 0; display: grid; gap: 0.7rem; }
+  .terms dt { font-weight: 700; }
+  .terms dd { margin: 0.15rem 0 0; color: var(--muted); line-height: 1.5; }
+  .related { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.6rem; }
+  .related a { display: inline-block; padding: 0.45rem 1rem; border-radius: 999px; background: var(--accent-bg); color: var(--ink); font-weight: 600; text-decoration: none; }
   .pager { display: flex; justify-content: space-between; gap: 1rem; margin-top: 3rem; padding-top: 1.2rem; border-top: 1px solid rgb(38 38 58 / 0.12); }
   .pager a { color: var(--ink); font-weight: 600; text-decoration: none; }
   .pager a:hover { text-decoration: underline; }

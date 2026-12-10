@@ -1,0 +1,77 @@
+---
+// One news post. If it has a DOI, the paper's title, authors and journal are looked up at build time.
+import { render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import { news, formatDate } from '../../data/news.js';
+import { paperByDoi, shortAuthors } from '../../data/papers.js';
+import { accentStyle } from '../../scripts/accent.js';
+
+export function getStaticPaths() {
+  return news.map((post) => ({ params: { slug: post.slug }, props: { post } }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post.entry);
+const paper = await paperByDoi(post.doi);
+---
+
+<BaseLayout title={post.title}>
+  <article class="page post">
+    <Breadcrumbs items={[{ name: 'News', href: '/news' }, { name: post.title }]} />
+
+    <header>
+      <time datetime={post.date.toISOString()}>{formatDate(post.date)}</time>
+      <h1>{post.title}</h1>
+      <p class="lead">{post.summary}</p>
+    </header>
+
+    {post.image && <img class="hero" src={post.image} alt={post.imageAlt} />}
+
+    <div class="body"><Content /></div>
+
+    {(paper || post.sourceUrl) && (
+      <aside class="source" aria-label="Source">
+        <h2>Source</h2>
+        {paper && (
+          <p>
+            <a href={paper.url} rel="noopener" target="_blank">{paper.title || paper.url}</a>
+            {paper.authors.length > 0 && <span class="meta">{shortAuthors(paper.authors)}</span>}
+            {(paper.journal || paper.year) && <span class="meta">{[paper.journal, paper.year].filter(Boolean).join(', ')}</span>}
+          </p>
+        )}
+        {post.sourceUrl && (
+          <p><a href={post.sourceUrl} rel="noopener" target="_blank">{post.sourceName || post.sourceUrl}</a></p>
+        )}
+      </aside>
+    )}
+
+    {post.topics.length > 0 && (
+      <section>
+        <h2>Related topics</h2>
+        <ul class="ptopics">
+          {post.topics.map((t) => <li><a href={`/topics/${t.slug}`} style={accentStyle(t)}>{t.name}</a></li>)}
+        </ul>
+      </section>
+    )}
+  </article>
+</BaseLayout>
+
+<style>
+  .post { max-width: 46rem; }
+  .post header { margin-bottom: 1.5rem; }
+  time { font-size: 0.85rem; color: var(--muted); }
+  .hero { width: 100%; height: auto; border-radius: 1rem; margin-bottom: 1.5rem; }
+  .body :global(p), .body :global(li) { line-height: 1.6; }
+  .body :global(a) { color: var(--ink); }
+  .body :global(img) { max-width: 100%; height: auto; border-radius: 0.8rem; }
+  .source { margin-top: 2rem; padding: 1rem 1.2rem; border-radius: 1rem; background: rgb(255 255 255 / 0.75); }
+  .source h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 0.5rem; }
+  .source p { margin: 0; }
+  .source p + p { margin-top: 0.5rem; }
+  .source a { color: var(--ink); font-weight: 600; }
+  .source .meta { display: block; font-size: 0.85rem; color: var(--muted); margin-top: 0.2rem; }
+  .post section { margin-top: 2rem; }
+  .ptopics { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .ptopics a { display: inline-block; padding: 0.4rem 0.9rem; border-radius: 999px; background: var(--accent-bg); color: var(--ink); font-weight: 600; text-decoration: none; }
+</style>
