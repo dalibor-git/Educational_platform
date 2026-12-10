@@ -1,5 +1,6 @@
 ---
-// Library: every topic with its articles, grouped by field, with a search box.
+// Library: every topic and its articles as a tree (field > topic > article), with a search box.
+// Each topic can be folded open or closed; searching opens the topics that match.
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { topics } from '../data/topics.js';
 import { accentStyle } from '../scripts/accent.js';
@@ -19,37 +20,42 @@ const searchText = (t) =>
     <header class="lib-head">
       <h1>Library</h1>
       <p class="lead">All topics and their articles.</p>
-      <label class="search">
-        <span class="visually-hidden">Search topics and articles</span>
-        <input id="lib-search" type="search" placeholder="Search topics and articles…" autocomplete="off" />
-      </label>
+      <div class="tools">
+        <label class="search">
+          <span class="visually-hidden">Search topics and articles</span>
+          <input id="lib-search" type="search" placeholder="Search topics and articles…" autocomplete="off" />
+        </label>
+        <button type="button" class="fold" id="lib-fold">Collapse all</button>
+      </div>
     </header>
 
-    {groups.map((g) => (
-      <section class="group" data-group>
-        <h2>{g.title} <span class="count">{g.topics.length}</span></h2>
-        <ul class="topics">
-          {g.topics.map((t) => (
-            <li class="topic" data-search={searchText(t)} style={accentStyle(t)}>
-              <a class="topic-link" href={`/topics/${t.slug}`}>
-                <span class="dot" aria-hidden="true"></span>
-                <span>
-                  <strong>{t.name}</strong>
-                  <span class="desc">{t.description}</span>
-                </span>
-              </a>
-              <ul class="subs" aria-label={`Articles in ${t.name}`}>
-                {t.subtopics.map((s) => (
-                  <li data-search={`${s.name} ${s.summary}`.toLowerCase()}>
-                    <a href={`/topics/${t.slug}/${s.slug}`}>{s.name}</a>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      </section>
-    ))}
+    <div class="groups">
+      {groups.map((g) => (
+        <section class="group" data-group>
+          <h2>{g.title} <span class="count">{g.topics.length}</span></h2>
+          <ul class="tree">
+            {g.topics.map((t) => (
+              <li class="topic" data-search={searchText(t)} style={accentStyle(t)}>
+                <details open>
+                  <summary>
+                    <span class="caret" aria-hidden="true"></span>
+                    <a href={`/topics/${t.slug}`}>{t.name}</a>
+                    <span class="n">{t.subtopics.length}</span>
+                  </summary>
+                  <ul class="branch">
+                    {t.subtopics.map((s) => (
+                      <li data-search={`${s.name} ${s.summary}`.toLowerCase()}>
+                        <a href={`/topics/${t.slug}/${s.slug}`}>{s.name}</a>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
 
     <p class="empty" id="lib-empty" hidden>Nothing matches your search.</p>
   </div>
@@ -57,46 +63,109 @@ const searchText = (t) =>
 
 <style>
   .lib-head { margin-bottom: 2rem; }
-  .search { display: block; margin-top: 1.2rem; max-width: 30rem; }
+  .tools { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-top: 1.2rem; }
+  .search { flex: 1 1 18rem; max-width: 30rem; }
   .search input {
     width: 100%;
-    padding: 0.75rem 1.1rem;
+    padding: 0.7rem 1rem;
     border: 1px solid rgb(38 38 58 / 0.12);
-    border-radius: 999px;
-    background: rgb(255 255 255 / 0.85);
+    border-radius: 0.7rem;
+    background: rgb(255 255 255 / 0.9);
     font: inherit;
     color: var(--ink);
   }
   .search input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .fold { padding: 0.65rem 0.9rem; border: 0; border-radius: 0.7rem; background: transparent; color: var(--muted); font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+  .fold:hover { color: var(--ink); background: rgb(255 255 255 / 0.6); }
   .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+  /* Two trees side by side on wide screens */
+  .groups { display: grid; gap: 2.5rem 4rem; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); align-items: start; }
+  .page .group + .group { margin-top: 0; }
+  .group h2 { padding-bottom: 0.6rem; border-bottom: 1px solid rgb(38 38 58 / 0.12); }
   .count { font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-left: 0.3rem; }
-  .topics { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
-  .topic {
-    padding: 1.1rem 1.2rem 1.2rem;
-    border-radius: 1.2rem;
-    background: rgb(255 255 255 / 0.75);
-    border-top: 4px solid var(--accent);
-    box-shadow: 0 14px 30px -22px rgb(60 50 120 / 0.6);
+
+  .tree, .branch { list-style: none; margin: 0; padding: 0; }
+  .topic + .topic { margin-top: 0.15rem; }
+
+  /* Topic row: caret, name, number of articles */
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.4rem;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    list-style: none;
   }
-  .topic-link { display: flex; gap: 0.8rem; align-items: flex-start; color: var(--ink); text-decoration: none; }
-  .topic-link:hover strong { text-decoration: underline; }
-  .topic-link strong { display: block; font-size: 1.1rem; }
-  .dot { flex: none; width: 2.2rem; aspect-ratio: 1; border-radius: 50%; background: var(--accent-bg); box-shadow: inset -4px -6px 10px rgb(43 37 80 / 0.15), inset 3px 4px 8px rgb(255 255 255 / 0.6); }
-  .desc { display: block; margin-top: 0.2rem; color: var(--muted); font-size: 0.9rem; line-height: 1.4; }
-  .subs { list-style: none; margin: 0.9rem 0 0; padding: 0.8rem 0 0; border-top: 1px solid rgb(38 38 58 / 0.08); display: flex; flex-wrap: wrap; gap: 0.4rem; }
-  .subs a { display: inline-block; padding: 0.25rem 0.7rem; border-radius: 999px; background: rgb(255 255 255 / 0.9); border: 1px solid rgb(38 38 58 / 0.1); color: var(--ink); font-size: 0.85rem; text-decoration: none; }
-  .subs a:hover { border-color: var(--accent); }
-  .subs li.hit a { background: var(--accent-bg); border-color: transparent; font-weight: 600; }
+  summary::-webkit-details-marker { display: none; }
+  summary:hover { background: rgb(255 255 255 / 0.6); }
+  .caret { flex: none; width: 0.9rem; height: 0.9rem; display: grid; place-items: center; }
+  .caret::before {
+    content: '';
+    width: 0.4rem;
+    height: 0.4rem;
+    border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted);
+    transform: rotate(-45deg);
+    transition: transform 0.2s;
+  }
+  details[open] > summary .caret::before { transform: rotate(45deg) translate(-1px, -1px); }
+  summary a { color: var(--ink); font-weight: 600; text-decoration: none; }
+  summary a:hover { text-decoration: underline; text-underline-offset: 0.15em; }
+  .n { margin-left: auto; font-size: 0.8rem; color: var(--muted); }
+
+  /* Articles hang from a thin line under the topic */
+  .branch { margin: 0 0 0.4rem 0.85rem; }
+  .branch li { position: relative; padding-left: 1.2rem; }
+  .branch li::before {
+    /* vertical line, stops at the last article */
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    border-left: 1.5px solid rgb(38 38 58 / 0.15);
+  }
+  .branch li:last-child::before { bottom: 50%; }
+  .branch li::after {
+    /* short line to each article */
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 0.8rem;
+    border-top: 1.5px solid rgb(38 38 58 / 0.15);
+  }
+  .branch a { display: inline-block; padding: 0.28rem 0.45rem; border-radius: 0.4rem; color: var(--ink); font-size: 0.93rem; text-decoration: none; }
+  .branch a:hover { background: rgb(255 255 255 / 0.6); text-decoration: underline; text-underline-offset: 0.15em; }
+  .topic:hover .branch li::before, .topic:hover .branch li::after { border-color: var(--accent); }
+  /* Search matches */
+  .branch li.hit a { font-weight: 700; background: rgb(255 255 255 / 0.75); }
+
   .empty { color: var(--muted); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .caret::before { transition: none; }
+  }
 </style>
 
 <script>
-  // Filters the topic cards as you type. A topic stays if its name, intro or any article matches;
-  // matching articles are highlighted.
+  // Search: a topic stays if its name, intro or any article matches; matching topics open and
+  // matching articles are highlighted. "Collapse all / Expand all" folds every topic.
   const input = document.getElementById('lib-search') as HTMLInputElement;
+  const fold = document.getElementById('lib-fold') as HTMLButtonElement;
   const empty = document.getElementById('lib-empty')!;
   const groups = [...document.querySelectorAll<HTMLElement>('[data-group]')];
+  const allDetails = [...document.querySelectorAll<HTMLDetailsElement>('.topic details')];
+
+  const setFoldLabel = () => (fold.textContent = allDetails.some((d) => d.open) ? 'Collapse all' : 'Expand all');
+  fold.addEventListener('click', () => {
+    const open = !allDetails.some((d) => d.open);
+    allDetails.forEach((d) => (d.open = open));
+    setFoldLabel();
+  });
+  allDetails.forEach((d) => d.addEventListener('toggle', setFoldLabel));
 
   input.addEventListener('input', () => {
     const words = input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -108,7 +177,8 @@ const searchText = (t) =>
         const hit = matches(topic.dataset.search!);
         topic.hidden = !hit;
         if (hit) inGroup++;
-        topic.querySelectorAll<HTMLElement>('.subs li').forEach((li) =>
+        if (hit && words.length) topic.querySelector('details')!.open = true;
+        topic.querySelectorAll<HTMLElement>('.branch li').forEach((li) =>
           li.classList.toggle('hit', words.length > 0 && matches(li.dataset.search!)),
         );
       }

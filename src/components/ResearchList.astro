@@ -90,8 +90,9 @@ const topicGroups = [
 </p>
 
 <style>
-  .papers { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.8rem; }
-  .paper { padding: 1rem 1.2rem; border-radius: 1rem; background: rgb(255 255 255 / 0.7); }
+  /* minmax(0, 1fr) and min-width: 0 let long one-line author lists shorten with "…" instead of widening the cards */
+  .papers { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
+  .paper { min-width: 0; overflow-wrap: anywhere; padding: 1rem 1.2rem; border-radius: 1rem; background: rgb(255 255 255 / 0.7); }
   .title { color: var(--ink); font-weight: 600; line-height: 1.35; text-decoration: none; }
   .title:hover { text-decoration: underline; }
   .meta, .authors { margin: 0.35rem 0 0; font-size: 0.85rem; color: var(--muted); }
@@ -102,7 +103,7 @@ const topicGroups = [
   details { margin-top: 0.6rem; }
   summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--muted); }
   .licence { font-weight: 400; }
-  .abstract p { margin: 0.5rem 0 0; font-size: 0.9rem; line-height: 1.55; }
+  .abstract p { margin: 0.5rem 0 0; font-size: 0.9rem; line-height: 1.55; text-align: justify; hyphens: auto; }
   .none { color: var(--muted); }
   .credit { margin: 0.8rem 0 0; font-size: 0.8rem; color: var(--muted); }
   .credit a { color: inherit; }

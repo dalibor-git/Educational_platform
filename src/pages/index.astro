@@ -380,13 +380,17 @@ const views = [
     .view { transition: none; }
     .view-inside, .map.is-inside .view-outside { display: none; transform: none; }
     .map.is-inside .view-inside { display: block; opacity: 1; }
-    /* Names only for the picked part: the list below names them all */
+    /* Names only for the picked part: the list below names them all.
+       Without 3D the parts simply stack, so the picked part comes to the front to keep its name visible. */
     .region-label { opacity: 0; }
+    .region.active { z-index: 5; }
+    .region.linked { z-index: 4; }
     .region.active .region-label { opacity: 1; }
     .orb { transform: translate(-50%, -50%); }
     .orb .orb-body { transform: scale(var(--scale, 1)); transition: transform 0.25s, opacity 0.3s; }
     .map.portrait .orb.cog { --k: 1.2; }
-    .brain .view-toggle, .parts, .map .credit { display: none; }
+    /* The topic list below the map replaces the parts panel ( .map.portrait .parts sets display: flex, so match it) */
+    .brain .view-toggle, .map .parts, .map.portrait .parts, .map .credit { display: none; }
 
     .mobile-extra { display: block; padding: 0.5rem var(--gutter) 2.5rem; }
     .mobile-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }

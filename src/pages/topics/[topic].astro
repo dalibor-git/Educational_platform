@@ -35,12 +35,15 @@ const papers = await researchFor(topic);
 
     <section>
       <h2>Subtopics</h2>
-      <ul class="cards">
+      <ul class="sublist">
         {topic.subtopics.map((s) => (
           <li>
-            <a class="card" href={`/topics/${topic.slug}/${s.slug}`}>
-              <strong>{s.name}</strong>
-              <span>{s.summary}</span>
+            <a href={`/topics/${topic.slug}/${s.slug}`}>
+              <span class="sub-text">
+                <strong>{s.name}</strong>
+                <span>{s.summary}</span>
+              </span>
+              <span class="chev" aria-hidden="true">›</span>
             </a>
           </li>
         ))}
@@ -88,22 +91,25 @@ const papers = await researchFor(topic);
   }
 
   .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
-  .card {
-    display: grid;
-    gap: 0.4rem;
-    height: 100%;
-    padding: 1.2rem 1.3rem;
-    border-radius: 1.2rem;
-    background: rgb(255 255 255 / 0.75);
-    border-top: 4px solid var(--accent);
-    box-shadow: 0 14px 30px -22px rgb(60 50 120 / 0.6);
+  /* Articles as a list: thin lines between rows, the topic's colour marks the hovered row */
+  .sublist { list-style: none; margin: 0; padding: 0; max-width: 44rem; border-top: 1px solid rgb(38 38 58 / 0.1); }
+  .sublist li { border-bottom: 1px solid rgb(38 38 58 / 0.1); }
+  .sublist a {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.85rem 0.6rem 0.85rem 0.9rem;
+    border-left: 3px solid transparent;
     color: var(--ink);
     text-decoration: none;
-    transition: transform 0.25s, box-shadow 0.25s;
+    transition: background 0.2s, border-color 0.2s;
   }
-  .card:hover { transform: translateY(-3px); box-shadow: 0 20px 36px -20px rgb(60 50 120 / 0.6); }
-  .card strong { font-size: 1.1rem; }
-  .card span { color: var(--muted); font-size: 0.9rem; }
+  .sublist a:hover, .sublist a:focus-visible { background: rgb(255 255 255 / 0.6); border-left-color: var(--accent); }
+  .sub-text { flex: 1; min-width: 0; }
+  .sub-text strong { display: block; font-size: 1.02rem; }
+  .sub-text span { display: block; margin-top: 0.1rem; color: var(--muted); font-size: 0.9rem; }
+  .chev { color: var(--muted); font-size: 1.3rem; line-height: 1; transition: transform 0.2s, color 0.2s; }
+  .sublist a:hover .chev { color: var(--ink); transform: translateX(2px); }
 
   .tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.6rem; }
   .tag {
@@ -119,6 +125,6 @@ const papers = await researchFor(topic);
   .tag:hover { transform: translateY(-2px); }
 
   @media (prefers-reduced-motion: reduce) {
-    .card, .tag { transition: none; }
+    .sublist a, .chev, .tag { transition: none; }
   }
 </style>
