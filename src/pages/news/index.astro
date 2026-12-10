@@ -8,7 +8,7 @@ import { latestResearch } from '../../data/research.js';
 
 // Topics that have at least one post, for the filter buttons
 const postTopics = [...new Map(news.flatMap((p) => p.topics).map((t) => [t.slug, t])).values()];
-const papers = await latestResearch(12);
+const papers = await latestResearch(Infinity); // all topics; the list shows 15 at a time
 ---
 
 <BaseLayout title="News">
@@ -37,7 +37,7 @@ const papers = await latestResearch(12);
 
     <section>
       <h2>Latest research</h2>
-      <ResearchList papers={papers} showTopics />
+      <ResearchList papers={papers} showTopics filters />
     </section>
   </div>
 </BaseLayout>

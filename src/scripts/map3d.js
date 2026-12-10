@@ -2,6 +2,11 @@
 
 export const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// Phones, tablets and small windows get a flat, still map: 3D layers and constant animation
+// made it very slow there (same media query as the "flat map" CSS in src/pages/index.astro).
+export const FLAT_QUERY = '(hover: none), (max-width: 700px)';
+export const flatMap = matchMedia(FLAT_QUERY).matches;
+
 // Pointer position over the map, shared by the helpers below (null when outside)
 const pointers = new WeakMap();
 function trackPointer(map) {
@@ -23,7 +28,8 @@ function trackPointer(map) {
 // independent of the brain. Orbs need data-id, data-x, data-y (in % of the map).
 // Optional data-px, data-py are used on portrait screens; without them x and y are swapped.
 // otherPoints() returns { id: [x, y] } for the other line ends (e.g. brain regions), read every frame.
-export function animate(map, orbs, lines, otherPoints = () => ({})) {
+export function animate(map, orbs, lines, otherPoints = () => ({}), still = false) {
+  const moving = !reduceMotion && !still;
   const pointer = trackPointer(map);
   const shift = { x: 0, y: 0 };
   let w, h, portrait;
@@ -48,7 +54,7 @@ export function animate(map, orbs, lines, otherPoints = () => ({})) {
     orbs.forEach((orb, i) => {
       const d = orb.dataset;
       let [x, y] = portrait ? [+(d.px ?? d.y), +(d.py ?? d.x)] : [+d.x, +d.y];
-      if (!reduceMotion) {
+      if (moving) {
         const depth = 0.6 + (i % 3) * 0.2; // orbs at slightly different depths
         x += Math.sin(t / 6000 + i * 1.7) * 0.6 + ((shift.x * depth) / w) * 100;
         y += Math.cos(t / 7500 + i * 2.3) * 0.6 + ((shift.y * depth) / h) * 100;
@@ -66,15 +72,16 @@ export function animate(map, orbs, lines, otherPoints = () => ({})) {
       line.setAttribute('x2', b[0]);
       line.setAttribute('y2', b[1]);
     }
-    if (!reduceMotion) requestAnimationFrame(frame);
+    if (moving) requestAnimationFrame(frame);
   }
 
   measure();
   new ResizeObserver(() => {
     measure();
-    if (reduceMotion) frame(0);
+    if (!moving) frame(0);
   }).observe(map);
   requestAnimationFrame(frame);
+  return { redraw: () => frame(performance.now()) };
 }
 
 // Turn an element (e.g. the brain) towards the pointer (up to maxX / maxY degrees).
@@ -147,6 +154,8 @@ export function lightOrbs(map, orbs) {
 // nodes is a Map of id -> element that receives the events, lines have data-a and data-b with node ids.
 // visuals (optional) is a Map of id -> element that gets the classes, if that is a different element.
 // onChange(id or null) is called when the highlighted node changes.
+// Only a mouse or pen hovers; touch uses the returned activate / clear (tap to select).
+// Returns { activate(id), clear() }.
 export function linkHighlight(map, nodes, lines, onChange = () => {}, visuals = nodes) {
   const activate = (id) => {
     map.classList.add('has-active');
@@ -165,10 +174,12 @@ export function linkHighlight(map, nodes, lines, onChange = () => {}, visuals = 
     for (const line of lines) line.classList.remove('active');
     onChange(null);
   };
+  const hovers = (e) => e.pointerType !== 'touch';
   for (const [id, el] of nodes) {
-    el.addEventListener('pointerenter', () => activate(id));
+    el.addEventListener('pointerenter', (e) => hovers(e) && activate(id));
     el.addEventListener('focus', () => activate(id));
-    el.addEventListener('pointerleave', clear);
+    el.addEventListener('pointerleave', (e) => hovers(e) && clear());
     el.addEventListener('blur', clear);
   }
+  return { activate, clear };
 }
