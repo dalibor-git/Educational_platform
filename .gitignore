@@ -25,3 +25,6 @@ pnpm-debug.log*
 
 # local notes, not pushed
 COMMANDS.md
+
+# Cloudflare local state
+.wrangler/

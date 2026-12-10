@@ -1,0 +1,101 @@
+---
+// Library page of one topic: short intro and its subtopics. All texts are placeholders.
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import { topics, kindLabel, related } from '../../data/topics.js';
+import { accentStyle } from '../../scripts/accent.js';
+
+export function getStaticPaths() {
+  return topics.map((topic) => ({ params: { topic: topic.slug }, props: { topic } }));
+}
+
+const { topic } = Astro.props;
+const links = related(topic);
+---
+
+<BaseLayout title={topic.name}>
+  <article class="page" style={accentStyle(topic)}>
+    <Breadcrumbs items={[{ name: 'Map', href: '/' }, { name: topic.name }]} />
+
+    <header class="topic-head">
+      <span class="deco" aria-hidden="true"></span>
+      <div>
+        <span class="chip">{kindLabel[topic.kind]}</span>
+        <h1>{topic.name}</h1>
+        <p class="lead">[Placeholder: short introduction to {topic.name.toLowerCase()}.]</p>
+      </div>
+    </header>
+
+    <section>
+      <h2>Subtopics</h2>
+      <ul class="cards">
+        {topic.subtopics.map((s) => (
+          <li>
+            <a class="card" href={`/topics/${topic.slug}/${s.slug}`}>
+              <strong>{s.name}</strong>
+              <span>[Placeholder: one-line summary.]</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    {links.length > 0 && (
+      <section>
+        <h2>{topic.kind === 'brain' ? 'Related topics' : 'Related brain parts'}</h2>
+        <ul class="tags">
+          {links.map((t) => (
+            <li><a class="tag" href={`/topics/${t.slug}`} style={accentStyle(t)}>{t.name}</a></li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </article>
+</BaseLayout>
+
+<style>
+  .topic-head { display: flex; gap: 1.5rem; align-items: center; margin-bottom: 2.5rem; }
+  .deco {
+    flex: none;
+    width: clamp(4rem, 12vw, 7rem);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--accent-bg);
+    box-shadow: inset -10px -14px 24px rgb(43 37 80 / 0.18), inset 8px 10px 20px rgb(255 255 255 / 0.6), 0 18px 36px -18px rgb(60 50 120 / 0.5);
+  }
+
+  .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
+  .card {
+    display: grid;
+    gap: 0.4rem;
+    height: 100%;
+    padding: 1.2rem 1.3rem;
+    border-radius: 1.2rem;
+    background: rgb(255 255 255 / 0.75);
+    border-top: 4px solid var(--accent);
+    box-shadow: 0 14px 30px -22px rgb(60 50 120 / 0.6);
+    color: var(--ink);
+    text-decoration: none;
+    transition: transform 0.25s, box-shadow 0.25s;
+  }
+  .card:hover { transform: translateY(-3px); box-shadow: 0 20px 36px -20px rgb(60 50 120 / 0.6); }
+  .card strong { font-size: 1.1rem; }
+  .card span { color: var(--muted); font-size: 0.9rem; }
+
+  .tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.6rem; }
+  .tag {
+    display: inline-block;
+    padding: 0.45rem 1rem;
+    border-radius: 999px;
+    background: var(--accent-bg);
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: none;
+    transition: transform 0.2s;
+  }
+  .tag:hover { transform: translateY(-2px); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card, .tag { transition: none; }
+  }
+</style>
